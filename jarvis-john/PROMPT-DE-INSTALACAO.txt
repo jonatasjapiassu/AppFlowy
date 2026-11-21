@@ -1,0 +1,74 @@
+Quero montar o meu assistente pessoal "John": um assistente de IA que roda 100% no meu
+computador, me escuta em português, responde falando em português com voz masculina e
+acorda com duas palmas. Esta pasta (jarvis-john) já tem a personalidade dele e o palmas.py.
+
+Use o projeto OpenJarvis (https://github.com/open-jarvis/OpenJarvis). Leia a documentação
+oficial dele (https://open-jarvis.github.io/OpenJarvis/) antes de cada etapa e siga o que
+ela diz, não o que você acha.
+
+REGRAS DE PRIVACIDADE (valem para tudo):
+- Recuse qualquer envio de estatísticas ("analytics"). Se um instalador perguntar, responda N.
+  Lembre que apertar só Enter conta como "sim".
+- Não me inscreva em ranking, sorteio, "Savings Leaderboard" ou "Share Your Savings".
+- Não crie contas, não peça nem use chave de API: o cérebro é local.
+- Não envie nenhum dado meu para nenhum serviço externo. Baixar programas e modelos é ok.
+
+Faça nesta ordem, me explicando cada passo em uma frase antes de rodar qualquer comando,
+e pare para me perguntar se algo der erro:
+
+1. Descubra o meu sistema (Windows ou Mac), a memória RAM e se tenho placa de vídeo.
+   Eu tenho 16 GB, então o cérebro é o gemma4:e4b. Se ficar lento demais, trocamos
+   para o gemma4:e2b depois.
+
+2. Instale o OpenJarvis pelo instalador oficial:
+   - Windows (PowerShell): irm https://open-jarvis.github.io/OpenJarvis/install.ps1 | iex
+     Antes, confira se tenho Python 3.11 a 3.13 e git; se faltar, instale.
+   - Mac (Terminal): curl -fsSL https://open-jarvis.github.io/OpenJarvis/install.sh | bash -s -- --no-analytics
+   Instale também o Ollama se ele não vier junto. Depois rode:
+     jarvis config set analytics.enabled false
+   No Windows nativo o comando pode ser "uv run jarvis" dentro de %LOCALAPPDATA%\OpenJarvis\src;
+   descubra qual funciona e use esse em todos os passos.
+
+3. Baixe o cérebro no Ollama e deixe como padrão:
+     ollama pull gemma4:e4b
+     jarvis config set intelligence.default_model gemma4:e4b
+
+4. Ouvidos: instale os extras de fala do OpenJarvis (speech e voice) no mesmo ambiente
+   Python dele e configure:
+     jarvis config set speech.language pt
+     jarvis config set speech.model small
+
+5. Voz masculina em português (Kokoro):
+     jarvis config set speech.tts_backend kokoro
+     jarvis config set speech.voice_id pm_alex
+   O Kokoro precisa do espeak-ng para português. Instale se faltar
+   (Mac: brew install espeak-ng; Windows: instalador .msi oficial do espeak-ng no GitHub
+   ou winget, se existir o pacote).
+
+6. Personalidade: descubra a pasta de configuração do OpenJarvis (normalmente
+   .openjarvis dentro da minha pasta de usuário; confirme na documentação ou no
+   "jarvis doctor"). Se já existirem SOUL.md e USER.md lá, faça cópia de segurança
+   (SOUL.md.bak, USER.md.bak). Depois copie personalidade/SOUL.md e personalidade/USER.md
+   desta pasta para lá.
+
+7. Rode jarvis doctor, leia o resultado e corrija o que estiver faltando. Repita até ficar limpo.
+   Se ele oferecer ligar analytics ou entrar em ranking, recuse.
+
+8. Teste: rode  jarvis ask "Quem é você?"  e me mostre a resposta. Ele deve se apresentar
+   como John e falar em português. Se não, me ajude a descobrir por que o SOUL.md não foi lido.
+
+9. Palmas: instale o que o palmas.py desta pasta precisa (sounddevice, numpy, kokoro,
+   soundfile), de preferência no mesmo ambiente Python do OpenJarvis. Ele descobre o
+   comando do Jarvis sozinho; se não achar, ajuste a variável JARVIS_CMD.
+   Rode  python palmas.py --microfones  para conferir o microfone, depois
+   python palmas.py --calibrar  e me ajude a escolher o LIMIAR (um pouco abaixo do pico
+   das minhas palmas). Grave o valor escolhido no arquivo palmas.py.
+
+10. Atalho: confira se o iniciar-john.bat (Windows) ou o iniciar-john.command (Mac) desta
+    pasta abre o palmas.py com o Python certo. Ajuste se precisar.
+
+11. Interface: se eu tiver Node.js 22 ou mais novo, rode jarvis gui. Se não tiver, instale e rode.
+    Se aparecer a janela "Share Your Savings", escolha "Continue without sharing".
+
+No final, me dê um resumo de 5 linhas: o que foi instalado, onde, e os 3 comandos que eu
+uso no dia a dia.
