@@ -27,7 +27,8 @@ projeto aberto OpenJarvis (Stanford), personalizado para você.
 
 ## Passo a passo
 
-**Antes:** cerca de 25 GB livres e internet boa (o cérebro tem uns 10 GB).
+**Antes:** cerca de 25 GB livres e internet boa. O cérebro tem uns 6,6 GB; o resto são programas e os modelos de voz.
+No Windows, o instalador pode pedir o Visual Studio Build Tools (vários GB); o Claude Code instala para você.
 
 1. **Instale o Claude Code** (uma vez só).
    - Windows, no PowerShell: `irm https://claude.ai/install.ps1 | iex`
@@ -49,20 +50,25 @@ projeto aberto OpenJarvis (Stanford), personalizado para você.
 | Conversar por voz | `jarvis chat --voice` |
 | Conversar digitando | `jarvis` |
 | Pergunta rápida | `jarvis ask "..."` |
-| Abrir o painel no navegador | `jarvis gui` |
+| Abrir o painel no navegador | `jarvis start` e depois `jarvis gui` |
 | Ver se está tudo ok | `jarvis doctor` |
 
-No Windows, se `jarvis` não for reconhecido, use `uv run jarvis ...` dentro de
-`%LOCALAPPDATA%\OpenJarvis\src`.
+No Windows, se `jarvis` não for reconhecido, feche e abra o PowerShell de novo.
 
-## Privacidade: três cuidados
+Para abrir o painel, rode sempre `jarvis start` antes de `jarvis gui`. Rodar só o
+`jarvis gui` pode reinstalar o ambiente e apagar os pacotes de voz. No painel, a voz
+pode não funcionar; para conversar por voz, use as palmas ou `jarvis chat --voice`.
+
+## Privacidade: quatro cuidados
 
 1. **Estatísticas:** se algum instalador perguntar se você aceita enviar estatísticas,
    digite **N**. Só apertar Enter conta como "sim". Para garantir:
    `jarvis config set analytics.enabled false`
 2. **Ranking ou sorteio:** no painel do navegador, a janela "Share Your Savings" pede nome
    e e-mail. Clique em **Continue without sharing**.
-3. **Personalidade:** `SOUL.md` e `USER.md` ficam só no seu computador. Não coloque senhas neles.
+3. **Pesquisa na internet:** o OpenJarvis vem com a ferramenta `web_search` ligada, que
+   manda perguntas para um buscador. A instalação do kit desliga essa ferramenta.
+4. **Personalidade:** `SOUL.md` e `USER.md` ficam só no seu computador. Não coloque senhas neles.
 
 ## Problemas comuns
 

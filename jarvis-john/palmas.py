@@ -42,7 +42,8 @@ LIMIAR = float(os.environ.get('JOHN_LIMIAR', '0.30'))  # ajuste com --calibrar
 CONTRASTE = 6.0       # a palma precisa ser X vezes mais alta que o ruído da sala
 JANELA = (0.12, 0.9)  # tempo entre a 1ª e a 2ª palma, em segundos
 SURDO = 0.10          # ignora o eco da mesma palma por esse tempo
-FRASE = os.environ.get('JOHN_FRASE', 'Fala, Jônatas! John online. Manda ver.')
+# 'Djón' é proposital: o leitor de português pronunciaria 'John' como 'Jo-ão'.
+FRASE = os.environ.get('JOHN_FRASE', 'Fala, Jônatas! Djón online. Manda ver.')
 VOZ = os.environ.get('JOHN_VOZ', 'pm_alex')  # voz masculina em português do Kokoro
 WINDOWS = os.name == 'nt'
 
@@ -88,7 +89,7 @@ def preparar_voz():
     global _pipe
     try:
         from kokoro import KPipeline
-        _pipe = KPipeline(lang_code='p')  # 'p' = português do Brasil
+        _pipe = KPipeline(lang_code='p', repo_id='hexgrad/Kokoro-82M')  # 'p' = português do Brasil
     except Exception as erro:  # sem kokoro / sem espeak-ng
         print(f'(voz indisponível, sigo só com texto: {erro})')
 
@@ -114,6 +115,11 @@ def comando_jarvis():
         return cmd, os.environ.get('JARVIS_DIR') or None
     if shutil.which('jarvis'):
         return ['jarvis', 'chat', '--voice'], os.environ.get('JARVIS_DIR') or None
+    # caminhos onde os instaladores oficiais colocam o comando
+    for caminho in (os.path.join(os.environ.get('LOCALAPPDATA', ''), 'OpenJarvis', 'bin', 'jarvis.cmd'),
+                    os.path.expanduser('~/.local/bin/jarvis')):
+        if os.path.isfile(caminho):
+            return [caminho, 'chat', '--voice'], os.environ.get('JARVIS_DIR') or None
     if WINDOWS:
         pasta = os.path.join(os.environ.get('LOCALAPPDATA', ''), 'OpenJarvis', 'src')
         if os.path.isdir(pasta) and shutil.which('uv'):

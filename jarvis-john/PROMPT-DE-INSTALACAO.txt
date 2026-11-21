@@ -4,7 +4,8 @@ acorda com duas palmas. Esta pasta (jarvis-john) já tem a personalidade dele e 
 
 Use o projeto OpenJarvis (https://github.com/open-jarvis/OpenJarvis). Leia a documentação
 oficial dele (https://open-jarvis.github.io/OpenJarvis/) antes de cada etapa e siga o que
-ela diz, não o que você acha.
+ela diz, não o que você acha. As instruções abaixo foram testadas com a versão 1.0.5 do
+OpenJarvis; se a documentação atual disser diferente, me avise antes de seguir.
 
 REGRAS DE PRIVACIDADE (valem para tudo):
 - Recuse qualquer envio de estatísticas ("analytics"). Se um instalador perguntar, responda N.
@@ -16,59 +17,91 @@ REGRAS DE PRIVACIDADE (valem para tudo):
 Faça nesta ordem, me explicando cada passo em uma frase antes de rodar qualquer comando,
 e pare para me perguntar se algo der erro:
 
-1. Descubra o meu sistema (Windows ou Mac), a memória RAM e se tenho placa de vídeo.
-   Eu tenho 16 GB, então o cérebro é o gemma4:e4b. Se ficar lento demais, trocamos
-   para o gemma4:e2b depois.
+1. Descubra o meu sistema (Windows ou Mac), a memória RAM, o espaço livre (preciso de uns
+   25 GB) e se tenho placa de vídeo. Eu tenho 16 GB de RAM, então o cérebro é o gemma4:e4b
+   (uns 6,6 GB). Se ficar lento demais, trocamos para o gemma4:e2b (uns 4,6 GB).
 
-2. Instale o OpenJarvis pelo instalador oficial:
-   - Windows (PowerShell): irm https://open-jarvis.github.io/OpenJarvis/install.ps1 | iex
-     Antes, confira se tenho Python 3.11 a 3.13 e git; se faltar, instale.
-   - Mac (Terminal): curl -fsSL https://open-jarvis.github.io/OpenJarvis/install.sh | bash -s -- --no-analytics
-   Instale também o Ollama se ele não vier junto. Depois rode:
-     jarvis config set analytics.enabled false
-   No Windows nativo o comando pode ser "uv run jarvis" dentro de %LOCALAPPDATA%\OpenJarvis\src;
-   descubra qual funciona e use esse em todos os passos.
+2. Instale o OpenJarvis pelo instalador oficial.
+   - Windows (PowerShell):
+       irm https://open-jarvis.github.io/OpenJarvis/install.ps1 | iex
+     Antes, confira se tenho Python 3.11 a 3.13, git e o Visual Studio Build Tools com C++
+     (sem ele o instalador para). Se faltar o Build Tools, instale (são vários GB):
+       winget install --id Microsoft.VisualStudio.2022.BuildTools --override "--wait --quiet --add Microsoft.VisualStudio.Workload.VCTools --includeRecommended"
+     O instalador cria %LOCALAPPDATA%\OpenJarvis\bin\jarvis.cmd e coloca no PATH: depois
+     dele, abra um PowerShell NOVO e use o comando jarvis normalmente.
+   - Mac (Terminal), sem baixar modelos extras e sem estatísticas:
+       curl -fsSL https://open-jarvis.github.io/OpenJarvis/install.sh | bash -s -- --no-analytics --minimal --no-bg-orchestrator
+     Depois compile a extensão obrigatória:
+       ~/.openjarvis/.scripts/install-rust.sh && ~/.openjarvis/.scripts/build-extension.sh
+   Depois, nos dois sistemas:
+       jarvis config set analytics.enabled false
+   O instalador costuma baixar modelos qwen3.5 que eu não vou usar. Veja com "ollama list"
+   e apague os que aparecerem, por exemplo:
+       ollama rm qwen3.5:2b qwen3.5:4b qwen3.5:9b
 
 3. Baixe o cérebro no Ollama e deixe como padrão:
      ollama pull gemma4:e4b
      jarvis config set intelligence.default_model gemma4:e4b
 
-4. Ouvidos: instale os extras de fala do OpenJarvis (speech e voice) no mesmo ambiente
-   Python dele e configure:
+4. Ouvidos e voz: instale os extras de fala do OpenJarvis.
+   - Windows (o uv sync apaga o que não estiver na lista, então mantenha todos os itens):
+       cd $env:LOCALAPPDATA\OpenJarvis\src
+       uv sync --extra desktop --extra speech --extra voice --group desktop-native
+   - Mac:
+       uv pip install --python ~/.openjarvis/.venv/bin/python -e "$HOME/.openjarvis/src[speech,voice]"
+   Depois configure:
      jarvis config set speech.language pt
      jarvis config set speech.model small
+     jarvis config set speech.compute_type int8
 
 5. Voz masculina em português (Kokoro):
      jarvis config set speech.tts_backend kokoro
      jarvis config set speech.voice_id pm_alex
    O Kokoro precisa do espeak-ng para português. Instale se faltar
-   (Mac: brew install espeak-ng; Windows: instalador .msi oficial do espeak-ng no GitHub
-   ou winget, se existir o pacote).
+   (Mac: brew install espeak-ng; Windows: instalador .msi oficial do espeak-ng no GitHub).
 
-6. Personalidade: descubra a pasta de configuração do OpenJarvis (normalmente
-   .openjarvis dentro da minha pasta de usuário; confirme na documentação ou no
-   "jarvis doctor"). Se já existirem SOUL.md e USER.md lá, faça cópia de segurança
-   (SOUL.md.bak, USER.md.bak). Depois copie personalidade/SOUL.md e personalidade/USER.md
-   desta pasta para lá.
+6. Personalidade: a pasta de configuração do OpenJarvis é .openjarvis dentro da minha pasta
+   de usuário (confirme). O instalador já cria SOUL.md e USER.md lá: renomeie esses para
+   SOUL.md.bak e USER.md.bak e copie personalidade/SOUL.md e personalidade/USER.md desta
+   pasta para lá.
 
-7. Rode jarvis doctor, leia o resultado e corrija o que estiver faltando. Repita até ficar limpo.
+7. Mais privacidade, no arquivo config.toml da pasta .openjarvis:
+   - Na lista "enabled" da seção [tools], remova "web_search", para nada do que eu digito
+     ser pesquisado na internet.
+   - Acrescente a seção abaixo, para ele não ficar checando atualizações sozinho:
+       [updates]
+       auto_update = false
+     e defina a variável de ambiente OPENJARVIS_NO_UPDATE_CHECK=1 de forma permanente
+     (Windows: setx OPENJARVIS_NO_UPDATE_CHECK 1; Mac: uma linha export no ~/.zshrc).
+
+8. Rode jarvis doctor e leia o resultado. Avisos (!) sobre outros motores (vllm, mlx,
+   apple_fm etc.) e componentes marcados como Optional são normais. Corrija só as falhas (✗)
+   e a linha do Speech backend. Na primeira vez ele baixa o modelo do Whisper e pode demorar.
    Se ele oferecer ligar analytics ou entrar em ranking, recuse.
 
-8. Teste: rode  jarvis ask "Quem é você?"  e me mostre a resposta. Ele deve se apresentar
-   como John e falar em português. Se não, me ajude a descobrir por que o SOUL.md não foi lido.
+9. Teste: rode  jarvis ask "Quem é você?"  e me mostre a resposta. Ele deve se apresentar
+   como John, em português. Depois teste a voz com  jarvis chat --voice.
 
-9. Palmas: instale o que o palmas.py desta pasta precisa (sounddevice, numpy, kokoro,
-   soundfile), de preferência no mesmo ambiente Python do OpenJarvis. Ele descobre o
-   comando do Jarvis sozinho; se não achar, ajuste a variável JARVIS_CMD.
-   Rode  python palmas.py --microfones  para conferir o microfone, depois
-   python palmas.py --calibrar  e me ajude a escolher o LIMIAR (um pouco abaixo do pico
-   das minhas palmas). Grave o valor escolhido no arquivo palmas.py.
+10. Palmas: instale o que o palmas.py desta pasta precisa (sounddevice, numpy, kokoro,
+    soundfile) no mesmo ambiente Python do OpenJarvis (Windows: %LOCALAPPDATA%\OpenJarvis\src\.venv;
+    Mac: ~/.openjarvis/.venv). Ele descobre o comando do Jarvis sozinho; se não achar,
+    ajuste a variável JARVIS_CMD.
+    Rode  python palmas.py --microfones  para conferir o microfone, depois
+    python palmas.py --calibrar  e me ajude a escolher o LIMIAR (um pouco abaixo do pico
+    das minhas palmas). Grave o valor escolhido no arquivo palmas.py.
 
-10. Atalho: confira se o iniciar-john.bat (Windows) ou o iniciar-john.command (Mac) desta
+11. Atalho: confira se o iniciar-john.bat (Windows) ou o iniciar-john.command (Mac) desta
     pasta abre o palmas.py com o Python certo. Ajuste se precisar.
 
-11. Interface: se eu tiver Node.js 22 ou mais novo, rode jarvis gui. Se não tiver, instale e rode.
-    Se aparecer a janela "Share Your Savings", escolha "Continue without sharing".
+12. Painel no navegador: precisa de Node.js 22.22 ou mais novo e npm 11 (rode
+    npm install -g npm@11 se o npm for mais antigo). Para abrir, rode PRIMEIRO
+       jarvis start
+    e DEPOIS
+       jarvis gui
+    (assim o painel usa o servidor que já tem a voz instalada; rodar só jarvis gui pode
+    reinstalar o ambiente e apagar os pacotes de voz). Depois confira com jarvis doctor
+    que a voz continua ok. Se aparecer a janela "Share Your Savings", escolha
+    "Continue without sharing".
 
 No final, me dê um resumo de 5 linhas: o que foi instalado, onde, e os 3 comandos que eu
 uso no dia a dia.
