@@ -103,7 +103,8 @@ def montar(doc):
         condicao, texto = item if isinstance(item, tuple) else (None, item)
         if condicao is None or condicao(valores):
             # Os valores entram uma única vez: chaves digitadas pelo usuário não são interpretadas.
-            paragrafos.append(texto.format_map(valores))
+            paragrafo = texto.format_map(valores).rstrip()
+            paragrafos.append(paragrafo if paragrafo.endswith((".", "!", "?", ":", ";", "”")) else paragrafo + ".")
     if m.desfecho:
         paragrafos.append(settings.INSTITUICAO["desfecho"])
     destinatario = []

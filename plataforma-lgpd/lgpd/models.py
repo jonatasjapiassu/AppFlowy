@@ -6,12 +6,14 @@ from django.contrib.auth.models import AbstractUser
 from django.db import models
 from django.utils import timezone
 
+from . import listas
 from .cifra import BinarioCifrado, JSONCifrado, TextoCifrado
 
 
 class Unidade(models.Model):
     sigla = models.CharField(max_length=30, unique=True)
     nome = models.CharField(max_length=200)
+    campus = models.BooleanField("Aparece para o titular como campus", default=False)
 
     class Meta:
         ordering = ["sigla"]
@@ -20,17 +22,47 @@ class Unidade(models.Model):
         return f"{self.sigla} - {self.nome}"
 
 
+class Sistema(models.Model):
+    """Sistema ou arquivo físico onde a instituição guarda dados pessoais. Alimenta as listas de escolha."""
+
+    class Tipo(models.TextChoices):
+        SISTEMA = "SISTEMA", "Sistema informatizado"
+        FISICO = "FISICO", "Arquivo físico"
+
+    nome = models.CharField("Nome", max_length=120, unique=True)
+    descricao = models.CharField("Para que serve", max_length=300, blank=True)
+    tipo = models.CharField("Tipo", max_length=10, choices=Tipo.choices, default=Tipo.SISTEMA)
+    unidades = models.ManyToManyField(Unidade, verbose_name="Unidades que o usam", blank=True, help_text="Deixe em branco se todas usam.")
+    ativo = models.BooleanField("Em uso", default=True)
+
+    class Meta:
+        ordering = ["-tipo", "nome"]
+
+    def __str__(self):
+        return self.nome
+
+    @classmethod
+    def nomes(cls):
+        return list(cls.objects.filter(ativo=True).values_list("nome", flat=True))
+
+    @classmethod
+    def da_unidade(cls, unidade):
+        return cls.objects.filter(ativo=True).filter(models.Q(unidades=None) | models.Q(unidades=unidade)).distinct()
+
+
 class Usuario(AbstractUser):
     class Papel(models.TextChoices):
-        SERVIDOR = "SERVIDOR", "Servidor (preenche o inventário e responde diligências da sua unidade)"
-        ENCARREGADO = "ENCARREGADO", "Encarregado"
+        PONTO_FOCAL = "PONTO_FOCAL", "Ponto focal (recebe e responde as demandas da sua unidade)"
+        SERVIDOR = "SERVIDOR", "Servidor (preenche o inventário da sua unidade)"
+        ENCARREGADO = "ENCARREGADO", "Encarregado geral"
         AUDITOR = "AUDITOR", "Auditor (somente leitura da trilha e do inventário)"
-        ADMIN = "ADMIN", "Administrador técnico (usuários e integrações)"
+        ADMIN = "ADMIN", "Administrador (contas, senhas, unidades e sistemas)"
 
     papel = models.CharField(max_length=20, choices=Papel.choices, default=Papel.SERVIDOR)
     unidade = models.ForeignKey(Unidade, null=True, blank=True, on_delete=models.PROTECT)
     nome = models.CharField(max_length=200, blank=True)
     cargo = models.CharField(max_length=200, blank=True)
+    trocar_senha = models.BooleanField(default=False)  # senha provisória: só vale para criar a definitiva
     totp_segredo = TextoCifrado(blank=True)
     totp_confirmado = models.BooleanField(default=False)
     totp_ultimo = models.BigIntegerField(default=0)
@@ -39,6 +71,10 @@ class Usuario(AbstractUser):
 
     def __str__(self):
         return self.nome or self.username
+
+    @property
+    def ponto_focal(self):
+        return self.papel == self.Papel.PONTO_FOCAL
 
     @property
     def encarregado(self):
@@ -72,7 +108,7 @@ class Operacao(models.Model):
     finalidade = models.TextField("Finalidade específica", blank=True)
     previsao_legal = models.TextField("Previsão legal ou normativa da atividade", blank=True)
     procedimentos = models.TextField("Procedimentos e práticas utilizados", blank=True)
-    sistema = models.CharField("Sistema ou suporte", max_length=200, blank=True)
+    sistema = models.TextField("Sistemas e arquivos usados", blank=True)
     categorias_titulares = models.JSONField("Categorias de titulares", default=list, blank=True)
     dados_comuns = models.TextField("Dados pessoais tratados", blank=True)
     justificativa_necessidade = models.TextField("Por que cada dado é necessário à finalidade", blank=True)
@@ -194,6 +230,16 @@ class Solicitacao(models.Model):
     vinculo = models.CharField("Seu vínculo com a instituição", max_length=60, blank=True)
     representante = TextoCifrado("Representante legal e instrumento de representação", blank=True)
     descricao = TextoCifrado("Descreva o pedido")
+    # Pistas opcionais. O pedido vale sem elas: a busca é dever da instituição.
+    campus = models.ForeignKey(Unidade, verbose_name="Campus ou unidade", null=True, blank=True, on_delete=models.PROTECT, related_name="+")
+    atividade = TextoCifrado("O que você fez na instituição", blank=True)
+    curso_setor = TextoCifrado("Curso, evento ou setor", blank=True)
+    periodo = TextoCifrado("Período aproximado", blank=True)
+    matricula = TextoCifrado("Matrícula", blank=True)
+    onde_achar = TextoCifrado("Onde acredita que os dados estão", blank=True)
+    outros_nomes = TextoCifrado("Outros nomes que já usou", blank=True)
+    nome_mae = TextoCifrado("Nome da mãe", blank=True)
+    telefone = TextoCifrado("Telefone da época", blank=True)
     formato = models.CharField("Como prefere receber", max_length=20, default="ELETRONICO")
     criada_em = models.DateTimeField(default=timezone.now)
     prazo = models.DateField()
@@ -243,17 +289,44 @@ class Diligencia(models.Model):
 
     solicitacao = models.ForeignKey(Solicitacao, on_delete=models.PROTECT, related_name="diligencias")
     unidade = models.ForeignKey(Unidade, on_delete=models.PROTECT)
-    pergunta = TextoCifrado("O que a unidade deve informar ou providenciar")
+    providencia = models.CharField("O que a unidade deve fazer", max_length=20, choices=listas.PROVIDENCIAS.items(), default="LOCALIZAR")
+    pergunta = TextoCifrado("Detalhes para a unidade", blank=True)
+    dados_busca = models.JSONField(default=list, blank=True)  # pistas liberadas a esta unidade
     prazo = models.DateField("Prazo para resposta")
     criada_em = models.DateTimeField(auto_now_add=True)
     localizou = models.CharField("A unidade trata dados deste titular?", max_length=3, choices=Localizou.choices, blank=True)
-    sistemas = models.CharField("Sistemas ou arquivos consultados", max_length=300, blank=True)
-    resposta = TextoCifrado("Resposta e providências adotadas", blank=True)
+    medida = models.CharField("Medida adotada", max_length=20, choices=listas.MEDIDAS_TOMADAS.items(), blank=True)
+    resposta = TextoCifrado("Observações", blank=True)
+    devolucao = TextoCifrado(blank=True)  # o que o encarregado pediu para completar
     respondida_por = models.ForeignKey(Usuario, null=True, on_delete=models.PROTECT, related_name="+")
     respondida_em = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         ordering = ["criada_em"]
+
+
+class Consulta(models.Model):
+    """Resultado da busca em um sistema ou arquivo."""
+
+    diligencia = models.ForeignKey(Diligencia, on_delete=models.CASCADE, related_name="consultas")
+    local = models.CharField(max_length=120)
+    localizou = models.BooleanField()
+    dados = models.TextField(blank=True)
+
+    class Meta:
+        ordering = ["id"]
+
+
+class ConferenciaNorma(models.Model):
+    """Registro de que alguém releu a norma na fonte oficial."""
+
+    norma = models.CharField(max_length=20)
+    quando = models.DateField(default=timezone.localdate)
+    resultado = models.TextField()
+    por = models.ForeignKey(Usuario, on_delete=models.PROTECT, related_name="+")
+
+    class Meta:
+        ordering = ["-quando", "-id"]
 
 
 class Incidente(models.Model):
@@ -288,6 +361,9 @@ class Incidente(models.Model):
     protocolo_anpd = models.CharField("Protocolo na ANPD", max_length=60, blank=True)
     comunicado_titulares_em = models.DateTimeField("Comunicado aos titulares em", null=True, blank=True)
     meio_titulares = models.TextField("Meio usado para comunicar os titulares", blank=True)
+    comunicacao_publica = models.BooleanField("Não foi possível avisar cada titular: a comunicação foi por divulgação pública", default=False)
+    declaracao_anpd_em = models.DateTimeField("Declaração de que os titulares foram comunicados, enviada à ANPD em", null=True, blank=True)
+    complemento_anpd_em = models.DateTimeField("Informações complementares enviadas à ANPD em", null=True, blank=True)
     encerrado_em = models.DateTimeField(null=True, blank=True)
     criado_por = models.ForeignKey(Usuario, on_delete=models.PROTECT, related_name="+")
     criado_em = models.DateTimeField(auto_now_add=True)

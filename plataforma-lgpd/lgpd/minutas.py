@@ -7,6 +7,9 @@ assinatura passam a funcionar sem outra alteração.
 from dataclasses import dataclass, field
 from typing import Callable
 
+from .listas import CATEGORIAS_DADOS, DESTINATARIOS, FINALIDADES, ORIGENS
+from .models import Sistema
+
 ELETIVO = "— selecione —"
 
 
@@ -17,7 +20,7 @@ class Campo:
     tipo: str = "area"  # texto, area, data, escolha, multipla
     obrigatorio: bool = True
     ajuda: str = ""
-    opcoes: tuple = ()
+    opcoes: tuple | list | Callable = ()  # em "multipla", lista de textos ou função que a devolve
     quando: tuple = ()  # (campo, valor): só aparece e só é exigido nessa condição
 
 
@@ -56,6 +59,8 @@ def _trava_agentes(dados, s):
 def _trava_acesso(dados, s):
     if dados.get("existe") == "SIM" and not (dados.get("dados") and dados.get("finalidade") and dados.get("origem")):
         return ["A declaração completa deve indicar a origem dos dados, os critérios utilizados e a finalidade (LGPD, art. 19, II)."]
+    if dados.get("existe") == "SIM" and s.direito == "ACESSO" and not dados.get("teor"):
+        return ["O pedido é de acesso: informe o teor dos dados ou como eles serão entregues (LGPD, art. 18, II)."]
     return []
 
 
@@ -83,8 +88,8 @@ def _trava_incidente(dados, i):
 SIM_NAO = (("SIM", "Sim"), ("NAO", "Não"))
 COMPARTILHOU = (
     Campo("houve_compartilhamento", "Os dados haviam sido compartilhados com outros agentes?", "escolha", opcoes=SIM_NAO),
-    Campo("agentes_comunicados", "Agentes comunicados e data da comunicação", quando=("houve_compartilhamento", "SIM"),
-          obrigatorio=False, ajuda="Se a comunicação for impossível ou de esforço desproporcional, demonstre aqui o motivo."),
+    Campo("agentes_comunicados", "Agentes comunicados e data da comunicação", "multipla", opcoes=DESTINATARIOS, quando=("houve_compartilhamento", "SIM"),
+          obrigatorio=False, ajuda="Use “Outro” para a data. Se a comunicação for impossível ou de esforço desproporcional, demonstre ali o motivo."),
 )
 P_COMPARTILHOU = (
     (_tem("agentes_comunicados"),
@@ -103,13 +108,15 @@ CATALOGO = [
         "Declaração clara e completa prevista no art. 19, II.",
         (
             Campo("existe", "A instituição trata dados do titular?", "escolha", opcoes=SIM_NAO),
-            Campo("locais", "Unidades e sistemas consultados"),
-            Campo("dados", "Dados tratados", quando=("existe", "SIM"),
-                  ajuda="Informe só os dados do próprio titular. Retire dados de terceiros."),
-            Campo("origem", "Origem dos dados", quando=("existe", "SIM")),
-            Campo("finalidade", "Finalidade do tratamento", quando=("existe", "SIM")),
+            Campo("locais", "Sistemas e arquivos consultados", "multipla", opcoes=Sistema.nomes,
+                  ajuda="Já vem com o que as unidades consultaram."),
+            Campo("dados", "Dados tratados", "multipla", opcoes=CATEGORIAS_DADOS, quando=("existe", "SIM"), ajuda="Já vem com o que as unidades localizaram."),
+            Campo("teor", "Teor dos dados ou forma de entrega", obrigatorio=False, quando=("existe", "SIM"),
+                  ajuda="Exigido no pedido de acesso. Informe só os dados do próprio titular e retire os de terceiros."),
+            Campo("origem", "Origem dos dados", "multipla", opcoes=ORIGENS, quando=("existe", "SIM")),
+            Campo("finalidade", "Finalidade do tratamento", "multipla", opcoes=FINALIDADES, quando=("existe", "SIM")),
             Campo("criterios", "Critérios utilizados no tratamento", quando=("existe", "SIM")),
-            Campo("compartilhamento", "Compartilhamentos realizados", obrigatorio=False, quando=("existe", "SIM")),
+            Campo("compartilhamento", "Compartilhado com", "multipla", opcoes=DESTINATARIOS, obrigatorio=False, quando=("existe", "SIM")),
             Campo("guarda", "Prazo de guarda", quando=("existe", "SIM")),
         ),
         (
@@ -119,10 +126,11 @@ CATALOGO = [
                                    "o que se declara na forma do art. 19, II, da LGPD."),
             (_se("existe", "SIM"), "Confirma-se que a instituição trata dados pessoais da pessoa titular."),
             (_tem("dados"), "São tratados os seguintes dados: {dados}"),
+            (_tem("teor"), "Quanto ao teor desses dados: {teor}"),
             (_tem("origem"), "Os dados têm a seguinte origem: {origem}"),
             (_tem("finalidade"), "O tratamento tem a seguinte finalidade: {finalidade}"),
             (_tem("criterios"), "O tratamento observa os seguintes critérios: {criterios}"),
-            (_tem("compartilhamento"), "Houve uso compartilhado nos seguintes termos: {compartilhamento}"),
+            (_tem("compartilhamento"), "Houve uso compartilhado com: {compartilhamento}"),
             (_tem("guarda"), "Os dados são conservados pelo seguinte prazo: {guarda}"),
             PETICAO,
         ),
@@ -131,8 +139,8 @@ CATALOGO = [
     Modelo(
         "resposta_correcao", "Resposta: correção de dados", "solicitacao", "Comunica a correção realizada (art. 18, III).",
         (
-            Campo("corrigidos", "O que foi corrigido", ajuda="Ex.: endereço residencial atualizado conforme comprovante."),
-            Campo("sistema", "Sistemas em que a correção foi feita"),
+            Campo("corrigidos", "O que foi corrigido", "multipla", opcoes=CATEGORIAS_DADOS, ajuda="Detalhe em “Outro”. " "Ex.: endereço residencial atualizado conforme comprovante."),
+            Campo("sistema", "Sistemas em que a correção foi feita", "multipla", opcoes=Sistema.nomes),
             Campo("data", "Data da correção", "data"),
         ) + COMPARTILHOU,
         (
@@ -148,8 +156,8 @@ CATALOGO = [
         (
             Campo("medida", "Medida adotada", "escolha", opcoes=(
                 ("eliminação", "Eliminação"), ("anonimização", "Anonimização"), ("bloqueio", "Bloqueio"))),
-            Campo("alcance", "Dados alcançados"),
-            Campo("sistema", "Sistemas e arquivos alcançados, inclusive cópias de segurança"),
+            Campo("alcance", "Dados alcançados", "multipla", opcoes=CATEGORIAS_DADOS),
+            Campo("sistema", "Sistemas e arquivos alcançados, inclusive cópias de segurança", "multipla", opcoes=Sistema.nomes),
             Campo("data", "Data da medida", "data"),
             Campo("conservados", "Dados conservados e hipótese do art. 16", obrigatorio=False,
                   ajuda="Preencha se parte dos dados precisar ser mantida. Nesse caso, conclua como atendida em parte."),
@@ -201,7 +209,7 @@ CATALOGO = [
     Modelo(
         "resposta_portabilidade", "Resposta: portabilidade", "solicitacao", "Comunica a entrega dos dados (art. 18, V).",
         (
-            Campo("dados", "Conjunto de dados entregue"),
+            Campo("dados", "Conjunto de dados entregue", "multipla", opcoes=CATEGORIAS_DADOS),
             Campo("formato", "Formato e meio de entrega", "texto"),
             Campo("data", "Data da entrega", "data"),
         ),
@@ -466,3 +474,24 @@ def disponiveis(contexto, obj=None):
     if contexto == "solicitacao" and obj is not None:
         modelos = [m for m in modelos if not m.direitos or obj.direito in m.direitos]
     return modelos
+
+
+def preencher(doc):
+    """Valores iniciais tirados das respostas das unidades, para ninguém redigitar o que já foi informado."""
+    s = doc.solicitacao
+    if not s:
+        return {}
+    consultas = [c for d in s.diligencias.exclude(respondida_em=None).prefetch_related("consultas") for c in d.consultas.all()]
+    if not consultas:
+        return {}
+
+    def juntar(textos):
+        return "; ".join(dict.fromkeys(p for t in textos for p in t.split("; ") if p))
+
+    achados = [c for c in consultas if c.localizou]
+    locais, dados = juntar(c.local for c in consultas), juntar(c.dados for c in achados)
+    valores = {"existe": "SIM" if achados else "NAO", "locais": locais, "dados": dados, "alcance": dados, "corrigidos": dados, "sistema": juntar(c.local for c in achados)}
+    if doc.modelo == "resposta_negativa":
+        valores.pop("alcance")
+    nomes = {c.nome for c in POR_CHAVE[doc.modelo].campos}
+    return {k: v for k, v in valores.items() if v and k in nomes}

@@ -13,14 +13,15 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
-from . import auditoria, documentos, prazos, regras
+from . import auditoria, documentos, listas, normas, prazos, regras
 from .acesso import conferir_segundo_fator, papel
 from .forms import (
-    DiligenciaForm, DocumentoForm, IncidenteForm, OperacaoForm, RespostaDiligenciaForm, TokenForm, UsuarioForm, VinculoSuapForm,
+    DiligenciaForm, DocumentoForm, ImportacaoForm, IncidenteForm, OperacaoForm, RespostaDiligenciaForm, SistemaForm, TokenForm, UsuarioForm,
+    VinculoSuapForm,
 )
-from .minutas import CATALOGO, POR_CHAVE, disponiveis
+from .minutas import CATALOGO, POR_CHAVE, disponiveis, preencher
 from .models import (
-    Andamento, Diligencia, Documento, Incidente, Operacao, RegistroAuditoria, Solicitacao, TokenAPI, Unidade, Usuario,
+    Andamento, ConferenciaNorma, Diligencia, Documento, Incidente, Operacao, RegistroAuditoria, Sistema, Solicitacao, TokenAPI, Unidade, Usuario,
     VersaoOperacao,
 )
 from .servicos import avisar, avisar_titular
@@ -47,10 +48,15 @@ def painel(request):
             "operacoes": Operacao.objects.filter(status=Operacao.Status.EM_ANALISE),
             "incidentes": Incidente.objects.filter(encerrado_em=None),
             "rascunhos": Documento.objects.filter(status=Documento.Status.RASCUNHO)[:20],
+            "diligencias_atrasadas": Diligencia.objects.filter(respondida_em=None, prazo__lt=hoje).select_related("unidade", "solicitacao"),
+            "normas_vencidas": [n for n in _normas() if n["vencida"]],
         }
+    elif u.ponto_focal:
+        minhas = Diligencia.objects.filter(unidade=u.unidade_id or -1).select_related("solicitacao")
+        c = {"diligencias": minhas.filter(respondida_em=None).exclude(solicitacao__status=Solicitacao.Status.CONCLUIDA).order_by("prazo"),
+             "respondidas": minhas.exclude(respondida_em=None).order_by("-respondida_em")[:20], "hoje": hoje}
     elif u.papel == P.SERVIDOR:
         c = {
-            "diligencias": Diligencia.objects.filter(unidade=u.unidade, respondida_em=None).select_related("solicitacao") if u.unidade else [],
             "operacoes": _operacoes_visiveis(u).exclude(status=Operacao.Status.HOMOLOGADA),
         }
     return render(request, "lgpd/painel.html", c)
@@ -75,7 +81,7 @@ def solicitacao(request, pk):
     return render(request, "lgpd/solicitacao.html", {
         "s": s, "metodos": Solicitacao.Metodo.choices, "resultados": Solicitacao.Resultado.choices,
         "form_diligencia": DiligenciaForm(solicitacao=s), "modelos": disponiveis("solicitacao", s),
-        "admite_prorrogacao": prazos.admite_prorrogacao(s.direito), "cpf": request.session.pop("cpf_revelado", None),
+        "prazo_legal": prazos.explicacao(s.direito), "admite_prorrogacao": prazos.admite_prorrogacao(s.direito), "cpf": request.session.pop("cpf_revelado", None),
     })
 
 
@@ -129,20 +135,40 @@ def abrir_diligencia(request, pk):
     if not s.identidade_em:
         messages.error(request, "Confira a identidade antes de acionar as unidades: dados não devem circular por pedido não confirmado.")
     elif form.is_valid():
-        d = form.save(commit=False)
-        d.solicitacao = s
-        d.save()
-        auditoria.registrar("diligencia.aberta", request=request, objeto=f"solicitação {s.protocolo}", detalhe=f"unidade={d.unidade.sigla} prazo={d.prazo}")
-        emails = list(d.unidade.usuario_set.filter(is_active=True).exclude(email="").values_list("email", flat=True))
-        transaction.on_commit(lambda: [avisar(e, "Diligência do encarregado aguarda resposta",
-                                              f"Prazo: {d.prazo:%d/%m/%Y}. Acesse {settings.URL_PUBLICA}/painel/.") for e in emails])
-        messages.success(request, "Diligência enviada à unidade.")
+        c = form.cleaned_data
+        for unidade in c["unidades"]:
+            Diligencia.objects.create(solicitacao=s, unidade=unidade, **{k: c[k] for k in ("providencia", "pergunta", "dados_busca", "prazo")})
+            auditoria.registrar("diligencia.aberta", request=request, objeto=f"solicitação {s.protocolo}",
+                                detalhe=f"unidade={unidade.sigla} prazo={c['prazo']} dados={','.join(c['dados_busca']) or 'nome'}")
+            _avisar_ponto_focal(unidade, c["prazo"])
+        messages.success(request, f"Demanda enviada a {len(c['unidades'])} unidade(s).")
     else:
         _impedido(request, [e for es in form.errors.values() for e in es])
     return redirect("solicitacao", pk)
 
 
-@papel(P.SERVIDOR, P.ENCARREGADO)
+def _avisar_ponto_focal(unidade, prazo):
+    destinos = unidade.usuario_set.filter(is_active=True, papel=P.PONTO_FOCAL)
+    if not destinos.exists():
+        # Sem ponto focal a demanda ficaria parada sem ninguém saber.
+        destinos = [settings.INSTITUICAO["encarregado_email"]]
+        assunto, texto = f"Unidade {unidade.sigla} sem ponto focal", "Há demanda enviada a unidade sem ponto focal ativo. Peça o cadastro ou registre a resposta recebida por outro meio."
+    else:
+        destinos = [e for e in destinos.values_list("email", flat=True) if e]
+        assunto, texto = "Demanda do encarregado aguarda resposta", f"Prazo: {prazo:%d/%m/%Y}. Acesse {settings.URL_PUBLICA}/painel/."
+    transaction.on_commit(lambda: [avisar(e, assunto, texto) for e in destinos])
+
+
+def _pistas(d):
+    """O que a unidade pode ver do titular: o vínculo informado e só os dados liberados nesta demanda."""
+    s = d.solicitacao
+    itens = [(rotulo, getattr(s, n)) for n, rotulo in (("campus", "Campus ou unidade"), ("atividade", "O que fez na instituição"), ("curso_setor", "Curso, evento ou setor"),
+                                                       ("periodo", "Período"), ("onde_achar", "Onde acredita que estão"))]
+    itens += [(rotulo, getattr(s, n)) for n, (rotulo, _) in listas.DADOS_BUSCA.items() if n in d.dados_busca]
+    return [(r, v) for r, v in itens if v]
+
+
+@papel(P.PONTO_FOCAL, P.ENCARREGADO)
 def responder_diligencia(request, pk):
     with transaction.atomic():
         d = get_object_or_404(Diligencia.objects.select_for_update(), pk=pk)
@@ -154,11 +180,9 @@ def responder_diligencia(request, pk):
             if d.respondida_em or not d.solicitacao.aberta:
                 messages.error(request, "Esta diligência já foi respondida ou a solicitação foi concluída.")
                 return redirect("painel")
-            form = RespostaDiligenciaForm(request.POST or None, instance=d)
+            form = RespostaDiligenciaForm(request.POST or None, diligencia=d)
             if request.method == "POST" and form.is_valid():
-                d = form.save(commit=False)
-                d.respondida_por, d.respondida_em = request.user, timezone.now()
-                d.save()
+                form.gravar(request.user)
                 auditoria.registrar("diligencia.respondida", request=request, objeto=f"solicitação {d.solicitacao.protocolo}",
                                     detalhe=f"unidade={d.unidade.sigla} localizou={d.localizou}")
                 messages.success(request, "Resposta registrada.")
@@ -167,7 +191,25 @@ def responder_diligencia(request, pk):
                 auditoria.registrar("diligencia.vista", request=request, objeto=f"solicitação {d.solicitacao.protocolo}")
     if negado:
         raise PermissionDenied
-    return render(request, "lgpd/diligencia.html", {"d": d, "s": d.solicitacao, "form": form})
+    return render(request, "lgpd/diligencia.html", {"d": d, "s": d.solicitacao, "form": form, "pistas": _pistas(d)})
+
+
+@require_POST
+@papel(P.ENCARREGADO)
+@transaction.atomic
+def devolver_diligencia(request, pk):
+    d = get_object_or_404(Diligencia.objects.select_for_update(of=("self",)), pk=pk)
+    motivo = request.POST.get("motivo", "").strip()[:2000]
+    if not d.respondida_em or not d.solicitacao.aberta:
+        raise PermissionDenied
+    if not motivo:
+        messages.error(request, "Diga o que a unidade precisa completar.")
+    else:
+        d.devolucao, d.respondida_em, d.respondida_por = motivo, None, None
+        d.save()
+        auditoria.registrar("diligencia.devolvida", request=request, objeto=f"solicitação {d.solicitacao.protocolo}", detalhe=f"unidade={d.unidade.sigla}")
+        _avisar_ponto_focal(d.unidade, d.prazo)
+    return redirect("solicitacao", d.solicitacao_id)
 
 
 @require_POST
@@ -327,11 +369,12 @@ def incidente(request, pk):
     auditoria.registrar("incidente.visto", request=request, objeto=f"incidente {i.pk}")
     ordem = ["tipo", "ocorrido_em", "ciencia_em", "descricao", "natureza_dados", "titulares", "total_titulares", "operador", "afeta_direitos", "criterios",
              "medidas_previas", "medidas_adotadas", "riscos", "justificativa_risco", "motivo_demora", "comunicado_anpd_em",
-             "protocolo_anpd", "comunicado_titulares_em", "meio_titulares"]
+             "protocolo_anpd", "comunicado_titulares_em", "meio_titulares", "comunicacao_publica", "declaracao_anpd_em", "complemento_anpd_em"]
     campos = [(i._meta.get_field(c).verbose_name, i.get_tipo_display() if c == "tipo" else _exibir(i, c)) for c in ordem]
     return render(request, "lgpd/incidente.html", {
         "i": i, "campos": campos, "travas": regras.travas_incidente(i), "modelos": disponiveis("incidente"),
-        "prazo": prazos.prazo_incidente(i.ciencia_em),
+        "prazo": prazos.prazo_incidente(i.ciencia_em), "relogios": prazos.relogios_incidente(i) if i.risco_relevante is not False else [],
+        "hoje": timezone.localdate(),
     })
 
 
@@ -377,6 +420,7 @@ def novo_documento(request):
             doc.operacao = get_object_or_404(Operacao, pk=pk)
         else:
             doc.incidente = get_object_or_404(Incidente, pk=pk, encerrado_em=None)
+    doc.dados = preencher(doc)
     doc.save()
     auditoria.registrar("documento.criado", request=request, objeto=f"documento {doc.codigo}", detalhe=f"modelo={m.chave}")
     return redirect("documento", doc.codigo)
@@ -531,7 +575,31 @@ def exportar_trilha(request):
 
 @papel(P.ADMIN)
 def usuarios(request):
-    return render(request, "lgpd/usuarios.html", {"usuarios": Usuario.objects.select_related("unidade").order_by("nome"), "unidades": Unidade.objects.all()})
+    return render(request, "lgpd/usuarios.html", {"usuarios": Usuario.objects.select_related("unidade").order_by("nome"), "unidades": Unidade.objects.all(), "login_local": settings.LOGIN_LOCAL})
+
+
+def _senha_provisoria(u):
+    senha = secrets.token_urlsafe(12)
+    u.set_password(senha)
+    u.trocar_senha = True
+    return senha
+
+
+@require_POST
+@papel(P.ADMIN)
+def nova_senha(request, pk):
+    """Quem esqueceu a senha recebe outra provisória. A troca derruba as sessões abertas da conta."""
+    u = get_object_or_404(Usuario, pk=pk)
+    if not settings.LOGIN_LOCAL or u.pk == request.user.pk:
+        raise PermissionDenied
+    senha = _senha_provisoria(u)
+    u.falhas, u.bloqueado_ate = 0, None
+    u.save()
+    auditoria.registrar("senha.provisoria", request=request, objeto=f"usuário {u.username}")
+    if u.email:
+        avisar(u.email, "Senha provisória criada", "O administrador criou uma senha provisória para a sua conta na plataforma LGPD. Se não pediu, avise-o.")
+    messages.success(request, f"Senha provisória de {u}, mostrada só agora: {senha}")
+    return redirect("usuarios")
 
 
 @papel(P.ADMIN)
@@ -547,8 +615,7 @@ def editar_usuario(request, pk=None):
             return redirect("usuarios")
         if not u:
             if settings.LOGIN_LOCAL:
-                senha = secrets.token_urlsafe(12)
-                novo.set_password(senha)
+                senha = _senha_provisoria(novo)
             else:
                 novo.set_unusable_password()
         novo.save()
@@ -558,7 +625,7 @@ def editar_usuario(request, pk=None):
                 settings.INSTITUICAO["encarregado_email"], "Papel de encarregado atribuído na plataforma LGPD",
                 f"O administrador técnico atribuiu o papel de encarregado à matrícula {novo.username}. Se não reconhece, apure."))
         if senha:
-            messages.success(request, f"Conta criada. Senha provisória, mostrada só agora: {senha}")
+            messages.success(request, f"Conta criada. Senha provisória, mostrada só agora: {senha} A pessoa criará a própria senha no primeiro acesso.")
         return redirect("usuarios")
     return render(request, "lgpd/formulario.html", {"form": form, "titulo": "Usuário", "voltar": "usuarios"})
 
@@ -585,9 +652,72 @@ def nova_unidade(request):
     elif Unidade.objects.filter(sigla=sigla).exists():
         messages.error(request, "Já existe unidade com essa sigla.")
     else:
-        Unidade.objects.create(sigla=sigla, nome=nome)
+        Unidade.objects.create(sigla=sigla, nome=nome, campus=request.POST.get("campus") == "on")
         auditoria.registrar("unidade.criada", request=request, objeto=sigla)
     return redirect("usuarios")
+
+
+@papel(P.ADMIN, P.ENCARREGADO)
+def sistemas(request):
+    return render(request, "lgpd/sistemas.html", {"sistemas": Sistema.objects.prefetch_related("unidades")})
+
+
+@papel(P.ADMIN, P.ENCARREGADO)
+def editar_sistema(request, pk=None):
+    form = SistemaForm(request.POST or None, instance=get_object_or_404(Sistema, pk=pk) if pk else None)
+    if request.method == "POST" and form.is_valid():
+        s = form.save()
+        auditoria.registrar("sistema.salvo", request=request, objeto=s.nome, detalhe=f"em uso={s.ativo}")
+        return redirect("sistemas")
+    return render(request, "lgpd/formulario.html", {"form": form, "titulo": "Sistema ou arquivo", "voltar": "sistemas"})
+
+
+@papel(P.ADMIN)
+@transaction.atomic
+def importar(request):
+    form = ImportacaoForm(request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        novos = 0
+        for tipo, nome, texto in form.cleaned_data["linhas"]:
+            if tipo in ("CAMPUS", "UNIDADE"):
+                _, criado = Unidade.objects.update_or_create(sigla=nome, defaults={"nome": texto, "campus": tipo == "CAMPUS"})
+            else:
+                _, criado = Sistema.objects.update_or_create(nome=nome, defaults={"descricao": texto, "tipo": tipo})
+            novos += criado
+        total = len(form.cleaned_data["linhas"])
+        auditoria.registrar("lista.importada", request=request, detalhe=f"itens={total} novos={novos}")
+        messages.success(request, f"{novos} incluído(s) e {total - novos} atualizado(s).")
+        return redirect("sistemas")
+    return render(request, "lgpd/importar.html", {"form": form})
+
+
+# --- Normas aplicadas ----------------------------------------------------------------------------------------
+
+def _normas():
+    ultimas, hoje = {}, timezone.localdate()
+    for c in ConferenciaNorma.objects.select_related("por"):
+        ultimas.setdefault(c.norma, c)
+    linhas = []
+    for n in normas.NORMAS:
+        c = ultimas.get(n.chave)
+        quando = c.quando if c else n.conferida_em
+        linhas.append({"n": n, "quando": quando, "conferencia": c, "vencida": (hoje - quando).days > normas.VALIDADE_DIAS})
+    return linhas
+
+
+@papel(P.ENCARREGADO, P.AUDITOR, P.ADMIN)
+def normas_aplicadas(request):
+    if request.method == "POST":
+        chave, resultado = request.POST.get("norma"), request.POST.get("resultado", "").strip()[:2000]
+        if not request.user.encarregado or chave not in normas.POR_CHAVE:
+            raise PermissionDenied
+        if len(resultado) < 10:
+            messages.error(request, "Descreva o que foi conferido e se houve mudança.")
+        else:
+            ConferenciaNorma.objects.create(norma=chave, resultado=resultado, por=request.user)
+            auditoria.registrar("norma.conferida", request=request, objeto=normas.POR_CHAVE[chave].nome)
+        return redirect("normas")
+    return render(request, "lgpd/normas.html", {"linhas": _normas(), "validade": normas.VALIDADE_DIAS})
 
 
 @papel(P.ADMIN)

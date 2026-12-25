@@ -1,0 +1,6 @@
+{% extends "lgpd/base.html" %}
+{% block titulo %}Normas aplicadas{% endblock %}
+{% block conteudo %}<h1>Normas aplicadas</h1><p>A plataforma alerta quando uma norma passa {{ validade }} dias sem conferência. Mudança de prazo ou de regra precisa ser levada ao programa.</p>
+{% for l in linhas %}<article class="caixa"><h3><a href="{{ l.n.url }}" rel="noreferrer">{{ l.n.nome }}</a> <span class="selo">{{ l.n.situacao }}</span></h3><p>{{ l.n.aplica }}.</p>
+<p {% if l.vencida %}class="alerta"{% endif %}>Conferida em {{ l.quando|date:"d/m/Y" }}{% if l.conferencia %} por {{ l.conferencia.por }}: {{ l.conferencia.resultado }}{% endif %}{% if l.vencida %}. Confira de novo{% endif %}</p>
+{% if user.encarregado %}<details><summary>Registrar conferência</summary><form method="post" class="linha">{% csrf_token %}<input type="hidden" name="norma" value="{{ l.n.chave }}"><label for="r{{ l.n.chave }}">Resultado</label><input id="r{{ l.n.chave }}" name="resultado" minlength="10" required><button>Registrar</button></form></details>{% endif %}</article>{% endfor %}{% endblock %}

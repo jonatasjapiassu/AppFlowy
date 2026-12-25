@@ -42,3 +42,4 @@ details{margin:12px 0}summary{cursor:pointer;font-weight:600;padding:8px 0}summa
 .duas{display:grid;gap:32px}@media(min-width:900px){.duas:has(form){grid-template-columns:1fr 1fr}}
 .folha{background:#fff;border:1px solid var(--linha);padding:32px;font:16px/1.6 "Times New Roman",Times,serif;text-align:justify;overflow-wrap:anywhere}.folha h3{text-align:center;text-transform:uppercase;margin-bottom:20px}.folha .dest{text-align:left}
 .paginas{display:flex;gap:16px;margin:16px 0}[hidden]{display:none!important}
+.grupo>input[type=text]{margin-top:10px}.grupo[hidden]{display:none}pre.caixa{white-space:pre-wrap;font-size:15px}.caixa .grupo{background:var(--fundo)}.dados small{color:var(--suave)}

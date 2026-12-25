@@ -1,0 +1,8 @@
+{% extends "lgpd/base.html" %}
+{% block titulo %}Importar lista{% endblock %}
+{% block conteudo %}<h1>Importar sistemas e unidades</h1><p>Cole uma linha por item, com as partes separadas por ponto e vírgula. Item que já existe é atualizado.</p>
+<pre class="caixa">SISTEMA; nome; para que serve
+FISICO; nome do arquivo; o que guarda
+CAMPUS; sigla; nome do campus
+UNIDADE; sigla; nome da unidade</pre>
+<form method="post" class="ficha">{% csrf_token %}{% include "lgpd/_campos.html" %}<button>Importar</button> <a href="{% url 'sistemas' %}">Cancelar</a></form>{% endblock %}

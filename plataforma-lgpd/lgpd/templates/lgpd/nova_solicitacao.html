@@ -3,5 +3,10 @@
 {% block conteudo %}
 <h1>Fazer um pedido sobre seus dados</h1>
 <p>Usaremos estes dados só para localizar seus registros e responder. Leia <a href="{% url 'privacidade' %}">como tratamos os dados do pedido</a>.</p>
-<form method="post" class="ficha">{% csrf_token %}{% include "lgpd/_campos.html" %}<button>Registrar pedido</button></form>
+<form method="post" class="ficha">{% csrf_token %}{% include "lgpd/_campos.html" with campos=form.principais %}
+<section class="caixa"><h2>Quer agilizar a busca? (opcional)</h2>
+<p>Estes detalhes ajudam a encontrar seus dados mais depressa, sobretudo os que só existem em um campus ou em pasta de papel. Nenhum é obrigatório. Sem eles, o pedido vale do mesmo jeito, o prazo é o mesmo e a busca continua sendo tarefa da instituição.</p>
+{% include "lgpd/_campos.html" with campos=form.pistas sem_erros=1 %}</section>
+{% include "lgpd/_campos.html" with campos=form.finais sem_erros=1 %}<button>Registrar pedido</button></form>
+<details><summary>Prazos de resposta de cada pedido</summary><dl class="dados">{% for r,p in prazos_legais %}<dt>{{ r }}</dt><dd>{{ p }}</dd>{% endfor %}</dl></details>
 {% endblock %}

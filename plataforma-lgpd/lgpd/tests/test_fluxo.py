@@ -10,6 +10,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from lgpd import auditoria, documentos
+from lgpd.listas import CATEGORIAS_DADOS
 from lgpd.models import Documento, Operacao, RegistroAuditoria, Solicitacao, TokenAPI, Usuario
 
 from .base import CPF, Base
@@ -34,27 +35,42 @@ class Atendimento(Base):
 
         self.como(self.enc)
         # Diligência e conclusão barradas antes da conferência de identidade
-        self.post("abrir_diligencia", s.pk, unidade=self.u1.pk, pergunta="Localizar", prazo=timezone.localdate())
+        self.post("abrir_diligencia", s.pk, unidades=[self.u1.pk], providencia="LOCALIZAR", prazo=timezone.localdate())
         self.assertFalse(s.diligencias.exists())
         self.assertContains(self.post("concluir", s.pk, resultado="ATENDIDA"), "Confira a identidade")
         self.post("conferir_identidade", s.pk, metodo="SUAP")
-        self.post("abrir_diligencia", s.pk, unidade=self.u1.pk, pergunta="Localizar", prazo=timezone.localdate())
+        self.post("abrir_diligencia", s.pk, unidades=[self.u1.pk], providencia="LOCALIZAR", prazo=timezone.localdate())
         d = s.diligencias.get()
 
-        self.como(self.outro)
-        self.assertEqual(self.client.get(reverse("diligencia", args=[d.pk])).status_code, 403)
-        self.como(self.srv)
+        for alheio in (self.outro, self.srv, self.foco2, self.adm, self.aud):
+            self.como(alheio)
+            self.assertEqual(self.client.get(reverse("diligencia", args=[d.pk])).status_code, 403, alheio.username)
+        self.como(self.foco)
         r = self.client.get(reverse("diligencia", args=[d.pk]))
         self.assertNotContains(r, CPF)
-        self.post("diligencia", d.pk, localizou="SIM", sistemas="SUAP", resposta="Há cadastro funcional.")
+        chave = f"s{self.suap.pk}", f"s{self.pasta.pk}"
+        # Lugar sem resposta ou achado sem o tipo de dado não passa
+        self.post("diligencia", d.pk, medida="INFORMOU", **{f"r_{chave[0]}": "SIM", f"r_{chave[1]}": "NAO"})
+        self.post("diligencia", d.pk, medida="INFORMOU", **{f"r_{chave[0]}": "NAO"})
+        d.refresh_from_db()
+        self.assertIsNone(d.respondida_em)
+        dado = CATEGORIAS_DADOS[4]
+        self.post("diligencia", d.pk, medida="INFORMOU", **{f"r_{chave[0]}": "SIM", f"d_{chave[0]}_0": [dado], f"d_{chave[0]}_1": "Crachá", f"r_{chave[1]}": "NAO"})
+        d.refresh_from_db()
+        self.assertEqual(d.localizou, "SIM")
+        self.assertEqual([(c.local, c.localizou, c.dados) for c in d.consultas.all()], [("SUAP", True, f"{dado}; Crachá"), ("Pasta funcional", False, "")])
+        # Respondida, a demanda sai da vista do ponto focal
+        r = self.client.get(reverse("diligencia", args=[d.pk]), follow=True)
+        self.assertNotContains(r, "Maria", status_code=r.status_code)
 
         self.como(self.enc)
         self.post("novo_documento", modelo="resposta_acesso", alvo=s.pk)
         doc = Documento.objects.get()
+        self.assertEqual((doc.dados["existe"], doc.dados["locais"], doc.dados["dados"]), ("SIM", "SUAP; Pasta funcional", f"{dado}; Crachá"))
         r = self.post("assinar_documento", doc.codigo, ciencia="on", codigo_2f=self.codigo(self.enc))
         self.assertContains(r, "Preencha o campo")
-        self.post("documento", doc.codigo, existe="SIM", locais="SUAP", dados="Nome e matrícula", origem="Posse",
-                  finalidade="Vínculo", criterios="Lei", guarda="Conforme tabela")
+        self.post("documento", doc.codigo, existe="SIM", locais_0=["SUAP"], dados_1="Nome e matrícula", teor="Cópia anexa", origem_1="Posse",
+                  finalidade_1="Vínculo", criterios="Lei", guarda="Conforme tabela")
         self.assertContains(self.post("concluir", s.pk, resultado="ATENDIDA"), "Assine ao menos um documento")
         self.post("assinar_documento", doc.codigo, ciencia="on", codigo_2f="000000")
         doc.refresh_from_db()
@@ -64,7 +80,7 @@ class Atendimento(Base):
         self.assertEqual(doc.status, "ASSINADO")
         self.assertTrue(documentos.integro(doc))
         # Assinado não muda mais
-        self.post("documento", doc.codigo, existe="NAO", locais="Nenhum")
+        self.post("documento", doc.codigo, existe="NAO", locais_1="Nenhum")
         doc.refresh_from_db()
         self.assertEqual(doc.dados["existe"], "SIM")
         self.assertContains(self.post("concluir", s.pk, resultado="NEGADA"), "exige a minuta correspondente")
@@ -177,15 +193,16 @@ class Inventario(Base):
 
 class Acesso(Base):
     PAGINAS = {
-        "ENCARREGADO": ["solicitacoes", "inventario", "incidentes", "novo_incidente", "catalogo", "trilha", "nova_operacao"],
+        "ENCARREGADO": ["solicitacoes", "inventario", "incidentes", "novo_incidente", "catalogo", "trilha", "nova_operacao", "sistemas", "novo_sistema", "normas"],
         "SERVIDOR": ["inventario", "nova_operacao"],
-        "AUDITOR": ["inventario", "trilha", "exportar_trilha"],
-        "ADMIN": ["usuarios", "tokens", "novo_usuario"],
+        "PONTO_FOCAL": [],
+        "AUDITOR": ["inventario", "trilha", "exportar_trilha", "normas"],
+        "ADMIN": ["usuarios", "tokens", "novo_usuario", "sistemas", "novo_sistema", "importar", "normas"],
     }
 
     def test_matriz_de_papeis(self):
         todas = {p for ps in self.PAGINAS.values() for p in ps}
-        for u in (self.enc, self.srv, self.aud, self.adm):
+        for u in (self.enc, self.srv, self.foco, self.aud, self.adm):
             self.como(u)
             self.assertEqual(self.client.get("/painel/").status_code, 200)
             for p in todas:
@@ -214,7 +231,10 @@ class Acesso(Base):
 
     def test_admin_nao_se_exclui_e_cadastra(self):
         self.como(self.adm)
-        self.client.post(reverse("novo_usuario"), {"username": "123", "nome": "Novo", "papel": "SERVIDOR", "is_active": "on"})
+        novo = {"username": "123", "nome": "Novo", "papel": "PONTO_FOCAL", "is_active": "on"}
+        self.client.post(reverse("novo_usuario"), novo)
+        self.assertFalse(Usuario.objects.filter(username="123").exists())  # ponto focal sem unidade não existe
+        self.client.post(reverse("novo_usuario"), novo | {"unidade": self.u1.pk})
         self.assertTrue(Usuario.objects.filter(username="123").exists())
         self.client.post(reverse("editar_usuario", args=[self.adm.pk]), {"username": "adm", "nome": "A", "papel": "SERVIDOR", "is_active": "on"})
         self.adm.refresh_from_db()

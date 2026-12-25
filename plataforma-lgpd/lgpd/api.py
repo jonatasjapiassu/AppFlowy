@@ -9,7 +9,7 @@ from django.views.decorators.csrf import csrf_exempt
 
 from .acesso import excedeu
 from .forms import SolicitacaoForm
-from .models import Operacao, Solicitacao, TokenAPI
+from .models import Operacao, Solicitacao, TokenAPI, Unidade
 from .servicos import registrar_solicitacao
 from . import auditoria
 
@@ -63,6 +63,11 @@ def solicitacoes(request):
         return erro(400, "Envie um objeto JSON.")
     corpo["por_representante"] = bool(corpo.get("representante"))
     corpo.setdefault("formato", "ELETRONICO")
+    for campo in ("atividade", "onde_achar"):
+        if isinstance(corpo.get(campo), str):
+            corpo[f"{campo}_1"] = corpo[campo]
+    if sigla := corpo.get("campus"):
+        corpo["campus"] = Unidade.objects.filter(sigla=str(sigla), campus=True).values_list("pk", flat=True).first() or -1
     form = SolicitacaoForm(corpo)
     if not form.is_valid():
         return erro(422, "Dados inválidos.", campos=form.errors)

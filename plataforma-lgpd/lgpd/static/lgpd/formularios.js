@@ -2,7 +2,7 @@
 // Campos condicionais das minutas. O servidor repete a mesma regra: isto é só apresentação.
 document.querySelectorAll("[data-quando]").forEach((campo) => {
   const [nome, valor] = campo.dataset.quando.split("=");
-  const fonte = campo.form.elements[nome];
+  const fonte = campo.closest("form").elements[nome];
   const caixa = campo.closest(".campo");
   const ajustar = () => { caixa.hidden = fonte.value !== valor; };
   fonte.addEventListener("change", ajustar);

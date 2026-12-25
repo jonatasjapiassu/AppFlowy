@@ -21,6 +21,9 @@ class Prazos(SimpleTestCase):
     def test_feriado_empurra_o_vencimento(self):
         self.assertEqual(prazos.prazo_solicitacao("ACESSO", date(2026, 3, 2)), date(2026, 3, 18))
 
+    def test_feriado_nacional_nao_conta(self):
+        self.assertEqual(prazos.somar_dias_uteis(date(2026, 12, 24), 5), date(2027, 1, 4))
+
     def test_incidente_conta_tres_dias_uteis(self):
         sexta = timezone.make_aware(datetime(2026, 3, 6, 22, 0))
         self.assertEqual(prazos.prazo_incidente(sexta), date(2026, 3, 11))

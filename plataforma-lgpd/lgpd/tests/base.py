@@ -6,7 +6,7 @@ from django.test import TestCase
 from django.utils import timezone
 
 from lgpd import totp
-from lgpd.models import Operacao, Solicitacao, Unidade, Usuario, resumo_codigo
+from lgpd.models import Operacao, Sistema, Solicitacao, Unidade, Usuario, resumo_codigo
 
 CPF = "52998224725"
 
@@ -20,6 +20,11 @@ class Base(TestCase):
         self.enc = self.usuario("enc", P.ENCARREGADO)
         self.srv = self.usuario("srv", P.SERVIDOR, self.u1)
         self.outro = self.usuario("outro", P.SERVIDOR, self.u2)
+        self.foco = self.usuario("foco", P.PONTO_FOCAL, self.u1)
+        self.foco2 = self.usuario("foco2", P.PONTO_FOCAL, self.u2)
+        self.suap = Sistema.objects.create(nome="SUAP")
+        self.pasta = Sistema.objects.create(nome="Pasta funcional", tipo="FISICO")
+        self.pasta.unidades.add(self.u1)
         self.aud = self.usuario("aud", P.AUDITOR)
         self.adm = self.usuario("adm", P.ADMIN)
 

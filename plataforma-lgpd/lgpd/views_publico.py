@@ -5,7 +5,7 @@ from django.contrib import messages
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 
-from . import auditoria, documentos, regras
+from . import auditoria, documentos, prazos, regras
 from .acesso import excedeu
 from .forms import AcompanharForm, SolicitacaoForm
 from .models import Documento, Operacao, Solicitacao, resumo_codigo
@@ -24,8 +24,9 @@ def nova_solicitacao(request):
         if form.is_valid():
             s, codigo = registrar_solicitacao(form, request=request)
             # O comprovante só aparece nesta resposta; recarregar a página não o mostra de novo.
-            return render(request, "lgpd/comprovante.html", {"s": s, "codigo": codigo})
-    return render(request, "lgpd/nova_solicitacao.html", {"form": form})
+            return render(request, "lgpd/comprovante.html", {"s": s, "codigo": codigo, "prazo_legal": prazos.explicacao(s.direito)})
+    return render(request, "lgpd/nova_solicitacao.html", {
+        "form": form, "prazos_legais": [(r, prazos.explicacao(d)) for d, r in Solicitacao.Direito.choices]})
 
 
 def _da_sessao(request):
@@ -57,7 +58,7 @@ def acompanhar(request):
     if not s:
         return render(request, "lgpd/acompanhar.html", {"form": AcompanharForm()})
     return render(request, "lgpd/acompanhar_detalhe.html", {
-        "s": s, "andamentos": s.andamentos.filter(publico=True), "documentos": s.documentos.filter(status=Documento.Status.ASSINADO),
+        "s": s, "prazo_legal": prazos.explicacao(s.direito), "andamentos": s.andamentos.filter(publico=True), "documentos": s.documentos.filter(status=Documento.Status.ASSINADO),
     })
 
 

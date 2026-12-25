@@ -37,7 +37,7 @@ ART33 = {
     "II": "II - garantias do controlador (cláusulas, normas globais, selos)",
     "III": "III - cooperação jurídica internacional",
     "IV": "IV - proteção da vida ou da incolumidade física",
-    "V": "V - autorização da autoridade nacional",
+    "V": "V - autorização da Agência Nacional",
     "VI": "VI - acordo de cooperação internacional",
     "VII": "VII - política pública ou atribuição legal do serviço público",
     "VIII": "VIII - consentimento específico e em destaque",
@@ -163,6 +163,8 @@ def travas_incidente(i):
             e.append("Informe o meio usado para comunicar os titulares: a ANPD exige declaração com esse dado (art. 9º, § 4º).")
         if not (i.comunicado_anpd_em and i.protocolo_anpd):
             e.append("Risco relevante exige comunicação à ANPD, com data e protocolo (art. 48).")
+        if i.comunicado_titulares_em and not i.declaracao_anpd_em:
+            e.append("Envie à ANPD a declaração de que os titulares foram comunicados e registre a data (Resolução CD/ANPD nº 15/2024, Anexo, art. 9º, § 4º).")
         if not i.comunicado_titulares_em:
             e.append("Risco relevante exige comunicação aos titulares (art. 48).")
         assinados = set(i.documentos.filter(status=Documento.Status.ASSINADO).values_list("modelo", flat=True))

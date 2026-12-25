@@ -106,6 +106,7 @@ class TrocarSenha(PasswordChangeView):
 
     def form_valid(self, form):
         r = super().form_valid(form)
+        Usuario.objects.filter(pk=self.request.user.pk).update(trocar_senha=False)
         auditoria.registrar("senha.trocada", request=self.request)
         messages.success(self.request, "Senha trocada.")
         return r

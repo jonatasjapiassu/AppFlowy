@@ -45,4 +45,11 @@ class SegundoFatorMiddleware:
             and not request.path.startswith(settings.STATIC_URL)
         ):
             return redirect("segundo_fator")
+        if (
+            request.user.is_authenticated
+            and request.user.trocar_senha
+            and request.path not in self.LIVRES | {"/senha/"}
+            and not request.path.startswith(settings.STATIC_URL)
+        ):
+            return redirect("trocar_senha")
         return self.get_response(request)

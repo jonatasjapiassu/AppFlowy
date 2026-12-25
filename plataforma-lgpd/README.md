@@ -13,7 +13,7 @@ export DEBUG=1
 .venv/bin/python manage.py runserver
 ```
 
-Abra http://localhost:8000, entre como administrador técnico, cadastre as unidades e o usuário com papel de encarregado.
+Abra http://localhost:8000, entre como administrador, cadastre as unidades e o usuário com papel de encarregado.
 
 Testes: `DEBUG=1 .venv/bin/python manage.py test`.
 
@@ -36,10 +36,19 @@ O usuário do banco usado pela aplicação é dono das tabelas e poderia remover
 
 | Papel | Alcance |
 |---|---|
-| Servidor | Inventário e diligências da própria unidade |
-| Encarregado | Solicitações, conferência do inventário, incidentes, documentos e trilha. O substituto recebe o mesmo papel em conta própria |
+| Ponto focal | Demandas enviadas à própria unidade. Vê o nome do titular e só os dados que o encarregado liberar; depois da resposta, a demanda sai da vista |
+| Servidor | Inventário da própria unidade |
+| Encarregado geral | Solicitações, conferência do inventário, incidentes, documentos e trilha. O substituto recebe o mesmo papel em conta própria |
 | Auditor | Leitura do inventário e da trilha, sem dados de titulares |
-| Administrador técnico | Usuários e integrações, sem dados de titulares |
+| Administrador | Contas, senhas provisórias, unidades, sistemas e integrações, sem dados de titulares |
+
+A senha provisória só serve para criar a definitiva, no primeiro acesso. O segundo fator é obrigatório para todos.
+
+## Primeiros cadastros
+
+Em *Sistemas > Importar lista*, o administrador cola os campi e os sistemas da instituição. Cada ponto focal responde, sistema por sistema, se localizou os dados. O encarregado pode incluir sistemas e arquivos físicos a qualquer tempo.
+
+Em *Normas*, a plataforma mostra o que aplica e alerta após 180 dias sem conferência. Ela não busca mudanças na internet: quem relê a norma registra o resultado.
 
 ## SUAP
 
@@ -57,10 +66,12 @@ Token em `Authorization: Bearer`, criado em Integrações, com permissões e val
 | `POST /api/v1/solicitacoes` | `solicitacoes:criar` |
 | `GET /api/v1/solicitacoes/<protocolo>` | `solicitacoes:ler` |
 
-O corpo do `POST` é JSON com `direito`, `nome`, `cpf`, `email`, `descricao` e `ciencia: true`; `vinculo`, `representante` e `formato` são opcionais.
+O corpo do `POST` é JSON com `direito`, `nome`, `cpf`, `email`, `descricao` e `ciencia: true`; `vinculo`, `representante`, `formato`, `campus` (sigla), `atividade`, `curso_setor`, `periodo`, `matricula`, `onde_achar`, `outros_nomes`, `nome_mae` e `telefone` são opcionais.
 
 ## Onde mudar
 
 - Minutas e formulários: `lgpd/minutas.py`
 - Travas: `lgpd/regras.py`
 - Prazos e fundamentos: `lgpd/prazos.py`
+- Opções das listas de escolha: `lgpd/listas.py`
+- Normas aplicadas: `lgpd/normas.py`

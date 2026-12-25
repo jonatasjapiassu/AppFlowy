@@ -6,6 +6,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from lgpd import auditoria
+from lgpd.forms import PISTAS
 from lgpd.models import Solicitacao
 
 
@@ -30,6 +31,8 @@ class Command(BaseCommand):
     def eliminar(self, s):
         """Permanecem protocolo, direito, datas, resultado e os resumos dos documentos, para prestação de contas."""
         s.nome = s.cpf = s.email = s.representante = s.descricao = ""
+        for pista in PISTAS:
+            setattr(s, pista, None if pista == "campus" else "")
         s.expurgada_em = timezone.now()
         s.save()
         s.andamentos.all().delete()

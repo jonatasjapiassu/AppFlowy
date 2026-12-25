@@ -1,5 +1,7 @@
 {% extends "lgpd/base.html" %}
-{% block titulo %}Diligência{% endblock %}
-{% block conteudo %}<h1>Diligência da solicitação {{ s.protocolo }}</h1>
-<dl class="dados"><dt>Pedido</dt><dd>{{ s.get_direito_display }}</dd><dt>Titular</dt><dd>{{ s.nome }}</dd><dt>CPF</dt><dd>{{ s.cpf_mascarado }}</dd><dt>Vínculo</dt><dd>{{ s.vinculo|default:"não informado" }}</dd><dt>O que informar</dt><dd>{{ d.pergunta|linebreaksbr }}</dd><dt>Responder até</dt><dd>{{ d.prazo|date:"d/m/Y" }}</dd></dl>
-<p>Use estes dados só para esta busca e não os copie para outros sistemas.</p><form method="post" class="ficha">{% csrf_token %}{% include "lgpd/_campos.html" %}<button>Enviar resposta</button></form>{% endblock %}
+{% block titulo %}Demanda{% endblock %}
+{% block conteudo %}<h1>Demanda da solicitação {{ s.protocolo }}</h1>
+{% if d.devolucao %}<p class="msg warning" role="alert">O encarregado devolveu a resposta: {{ d.devolucao }}</p>{% endif %}
+<dl class="dados"><dt>Unidade</dt><dd>{{ d.unidade }}</dd><dt>O que fazer</dt><dd>{{ d.get_providencia_display }}{% if d.pergunta %}<br>{{ d.pergunta|linebreaksbr }}{% endif %}</dd><dt>Responder até</dt><dd>{{ d.prazo|date:"d/m/Y" }}</dd><dt>Pedido</dt><dd>{{ s.get_direito_display }}</dd><dt>Titular</dt><dd>{{ s.nome }}</dd>{% if 'cpf' not in d.dados_busca %}<dt>CPF</dt><dd>{{ s.cpf_mascarado }}</dd>{% endif %}<dt>Vínculo</dt><dd>{{ s.vinculo|default:"não informado" }}</dd>{% for r,v in pistas %}<dt>{{ r }}</dt><dd>{{ v }}</dd>{% endfor %}</dl>
+<p>Use estes dados só para esta busca e não os copie para outros sistemas. Depois de enviada a resposta, eles deixam de aparecer para você.</p>
+<form method="post" class="ficha">{% csrf_token %}<h2>Resultado da busca</h2><p>Informe o resultado em cada lugar, inclusive nos arquivos físicos.</p>{% include "lgpd/_campos.html" %}<button>Enviar resposta</button></form>{% endblock %}

@@ -15,10 +15,12 @@
   {% if user.is_authenticated and request.session.segundo_fator %}
     <a href="{% url 'painel' %}">Painel</a>
     {% if user.encarregado %}<a href="{% url 'solicitacoes' %}">Solicitações</a>{% endif %}
-    {% if not user.admin_tecnico %}<a href="{% url 'inventario' %}">Inventário</a>{% endif %}
+    {% if not user.admin_tecnico and not user.ponto_focal %}<a href="{% url 'inventario' %}">Inventário</a>{% endif %}
     {% if user.encarregado %}<a href="{% url 'incidentes' %}">Incidentes</a><a href="{% url 'catalogo' %}">Documentos</a>{% endif %}
     {% if user.encarregado or user.auditor %}<a href="{% url 'trilha' %}">Auditoria</a>{% endif %}
-    {% if user.admin_tecnico %}<a href="{% url 'usuarios' %}">Usuários</a><a href="{% url 'tokens' %}">Integrações</a>{% endif %}
+    {% if user.encarregado or user.admin_tecnico %}<a href="{% url 'sistemas' %}">Sistemas</a>{% endif %}
+    {% if user.encarregado or user.auditor or user.admin_tecnico %}<a href="{% url 'normas' %}">Normas</a>{% endif %}
+    {% if user.admin_tecnico %}<a href="{% url 'usuarios' %}">Contas</a><a href="{% url 'tokens' %}">Integrações</a>{% endif %}
     {% if user.has_usable_password %}<a href="{% url 'trocar_senha' %}">Senha</a>{% endif %}
   {% else %}
     <a href="{% url 'nova_solicitacao' %}">Fazer pedido</a>

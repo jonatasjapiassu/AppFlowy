@@ -1,9 +1,9 @@
-{% if form.non_field_errors %}<div class="msg error" role="alert">{{ form.non_field_errors }}</div>{% endif %}
-{% for f in form %}
-{% if f.field.widget.input_type == 'checkbox' and not f.subwidgets.1 %}
-<div class="campo marcar {% if f.name == 'site' %}armadilha{% endif %}">{{ f }} <label for="{{ f.id_for_label }}">{{ f.label }}</label>{{ f.errors }}</div>
-{% elif f.subwidgets.1 and f.field.widget.input_type == 'checkbox' %}
-<fieldset class="campo grupo"><legend>{{ f.label }}</legend>{{ f }}{{ f.errors }}</fieldset>
+{% if form.non_field_errors and not sem_erros %}<div class="msg error" role="alert">{{ form.non_field_errors }}</div>{% endif %}
+{% for f in campos|default:form %}
+{% if f.field.grupo or f.subwidgets.1 and f.field.widget.input_type == 'checkbox' or f.field.widget.input_type == 'checkbox' and f.field.choices %}
+<fieldset class="campo grupo"><legend>{{ f.label }}</legend>{% if f.help_text %}<p class="ajuda">{{ f.help_text }}</p>{% endif %}{{ f }}{{ f.errors }}</fieldset>
+{% elif f.field.widget.input_type == 'checkbox' %}
+<div class="campo marcar">{{ f }} <label for="{{ f.id_for_label }}">{{ f.label }}</label>{{ f.errors }}</div>
 {% else %}
 <div class="campo {% if f.name == 'site' %}armadilha{% endif %}" {% if f.name == 'site' %}aria-hidden="true"{% endif %}>
 <label for="{{ f.id_for_label }}">{{ f.label }}</label>
