@@ -1,0 +1,4 @@
+{% extends "lgpd/base.html" %}
+{% block titulo %}Operação de tratamento{% endblock %}
+{% block conteudo %}<h1>{% if o %}Editar operação{% else %}Registrar operação de tratamento{% endif %}</h1><p>Pode salvar incompleto. A conferência mostra o que falta, e só o registro completo é publicado.</p>
+<form method="post" class="ficha">{% csrf_token %}{% include "lgpd/_campos.html" %}<button>Salvar</button></form>{% endblock %}

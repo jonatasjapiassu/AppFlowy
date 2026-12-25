@@ -1,0 +1,21 @@
+{% extends "lgpd/base.html" %}
+{% block titulo %}Seus dados pessoais{% endblock %}
+{% block conteudo %}
+<h1>Seus dados pessoais na {{ inst.nome }}</h1>
+<p class="lide">Peça acesso, correção ou eliminação dos seus dados, ou tire uma dúvida com o encarregado. O atendimento é gratuito.</p>
+<p><a class="botao" href="{% url 'nova_solicitacao' %}">Fazer um pedido</a> <a class="botao claro" href="{% url 'acompanhar' %}">Acompanhar um pedido</a></p>
+<h2>Como funciona</h2>
+<ol class="passos">
+<li>Você preenche o formulário e recebe um protocolo e um código de acesso.</li>
+<li>O encarregado confere sua identidade, para que ninguém receba dados em seu lugar.</li>
+<li>A unidade responsável localiza os registros e toma a providência.</li>
+<li>Você baixa a resposta assinada na página de acompanhamento.</li>
+</ol>
+<h2>Prazos</h2>
+<table><thead><tr><th>Pedido</th><th>Prazo</th><th>Fundamento</th></tr></thead><tbody>
+<tr><td>Confirmação de tratamento e acesso</td><td>15 dias</td><td>LGPD, art. 19, II</td></tr>
+<tr><td>Correção</td><td>10 dias</td><td>Lei nº 9.507/1997, art. 4º, § 1º, e LGPD, art. 23, § 3º</td></tr>
+<tr><td>Demais pedidos</td><td>20 dias, prorrogáveis por mais 10 com justificativa</td><td>Lei nº 12.527/2011, art. 11, §§ 1º e 2º, e LGPD, art. 23, § 3º</td></tr>
+</tbody></table>
+<p>Veja também <a href="{% url 'transparencia' %}">quais dados a instituição trata e por quê</a>.</p>
+{% endblock %}

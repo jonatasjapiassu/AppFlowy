@@ -1,0 +1,42 @@
+{% load static %}<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block titulo %}Proteção de dados{% endblock %} | {{ inst.sigla }}</title>
+<link rel="stylesheet" href="{% static 'lgpd/estilo.css' %}">
+<script src="{% static 'lgpd/formularios.js' %}" defer></script>
+</head>
+<body>
+<a class="pular" href="#conteudo">Ir para o conteúdo</a>
+<header class="topo">
+  <a class="marca" href="{% url 'inicio' %}"><strong>{{ inst.sigla }}</strong> Proteção de dados pessoais</a>
+  <nav aria-label="Principal">
+  {% if user.is_authenticated and request.session.segundo_fator %}
+    <a href="{% url 'painel' %}">Painel</a>
+    {% if user.encarregado %}<a href="{% url 'solicitacoes' %}">Solicitações</a>{% endif %}
+    {% if not user.admin_tecnico %}<a href="{% url 'inventario' %}">Inventário</a>{% endif %}
+    {% if user.encarregado %}<a href="{% url 'incidentes' %}">Incidentes</a><a href="{% url 'catalogo' %}">Documentos</a>{% endif %}
+    {% if user.encarregado or user.auditor %}<a href="{% url 'trilha' %}">Auditoria</a>{% endif %}
+    {% if user.admin_tecnico %}<a href="{% url 'usuarios' %}">Usuários</a><a href="{% url 'tokens' %}">Integrações</a>{% endif %}
+    {% if user.has_usable_password %}<a href="{% url 'trocar_senha' %}">Senha</a>{% endif %}
+  {% else %}
+    <a href="{% url 'nova_solicitacao' %}">Fazer pedido</a>
+    <a href="{% url 'acompanhar' %}">Acompanhar</a>
+    <a href="{% url 'transparencia' %}">Transparência</a>
+    <a href="{% url 'validar' %}">Validar documento</a>
+    {% if not user.is_authenticated %}<a href="{% url 'entrar' %}">Acesso interno</a>{% endif %}
+  {% endif %}
+  {% if user.is_authenticated %}<form method="post" action="{% url 'sair' %}">{% csrf_token %}<button class="elo">Sair</button></form>{% endif %}
+  </nav>
+</header>
+<main id="conteudo">
+{% for m in messages %}<p class="msg {{ m.tags }}" role="{% if m.tags == 'error' %}alert{% else %}status{% endif %}">{{ m }}</p>{% endfor %}
+{% block conteudo %}{% endblock %}
+</main>
+<footer>
+  <p>Encarregado pelo tratamento de dados pessoais: <strong>{{ inst.encarregado }}</strong>, {{ inst.encarregado_email }}{% if inst.ato_encarregado %} ({{ inst.ato_encarregado }}){% endif %}.</p>
+  <p><a href="{% url 'privacidade' %}">Como esta plataforma trata seus dados</a></p>
+</footer>
+</body>
+</html>

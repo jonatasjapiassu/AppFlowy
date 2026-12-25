@@ -1,0 +1,3 @@
+{% extends "lgpd/base.html" %}
+{% block titulo %}Incidente{% endblock %}
+{% block conteudo %}<h1>{% if i %}Editar incidente{% else %}Registrar incidente{% endif %}</h1><p>Registre o que já se sabe e complete depois.</p><form method="post" class="ficha">{% csrf_token %}{% include "lgpd/_campos.html" %}<button>Salvar</button></form>{% endblock %}

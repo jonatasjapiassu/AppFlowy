@@ -1,0 +1,7 @@
+{% extends "lgpd/base.html" %}
+{% block titulo %}{{ i.titulo }}{% endblock %}
+{% block conteudo %}<h1>{{ i.titulo }}</h1>
+{% if i.encerrado_em %}<p class="msg success">Encerrado em {{ i.encerrado_em|date:"d/m/Y H:i" }}.</p>{% else %}<p class="msg warning">Se houver risco ou dano relevante, a ANPD e os titulares devem ser comunicados até <strong>{{ prazo|date:"d/m/Y" }}</strong> (três dias úteis, Resolução CD/ANPD nº 15/2024, Anexo, arts. 6º e 9º).</p>
+{% include "lgpd/_travas.html" with titulo="O que impede o encerramento" %}<div class="acoes"><a class="botao claro" href="{% url 'editar_incidente' i.pk %}">Editar</a><form method="post" action="{% url 'encerrar_incidente' i.pk %}">{% csrf_token %}<button>Encerrar</button></form></div>{% endif %}
+<dl class="dados"><dt>Risco ou dano relevante</dt><dd>{{ i.get_risco_relevante_display }}</dd>{% for r,v in campos %}<dt>{{ r }}</dt><dd>{{ v|default:"—"|linebreaksbr }}</dd>{% endfor %}</dl>
+<h2>Comunicações</h2>{% if not i.encerrado_em %}{% include "lgpd/_emitir.html" with alvo=i.pk documentos=i.documentos.all %}{% endif %}{% endblock %}

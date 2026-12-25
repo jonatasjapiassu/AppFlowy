@@ -1,0 +1,3 @@
+<table><thead><tr><th>Protocolo</th><th>Pedido</th><th>Situação</th><th>Prazo</th></tr></thead><tbody>
+{% for s in itens %}<tr><td><a href="{% url 'solicitacao' s.pk %}">{{ s.protocolo }}</a></td><td>{{ s.get_direito_display }}</td><td>{{ s.get_status_display }}</td><td>{{ s.prazo|date:"d/m/Y" }}{% if s.aberta and s.dias_restantes < 0 %} <strong class="alerta">vencido</strong>{% elif s.aberta and s.dias_restantes <= 3 %} <strong class="alerta">próximo</strong>{% endif %}</td></tr>
+{% empty %}<tr><td colspan="4">Nenhuma solicitação.</td></tr>{% endfor %}</tbody></table>

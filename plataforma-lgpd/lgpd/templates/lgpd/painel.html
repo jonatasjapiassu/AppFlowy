@@ -1,0 +1,16 @@
+{% extends "lgpd/base.html" %}
+{% block titulo %}Painel{% endblock %}
+{% block conteudo %}<h1>Painel</h1>
+{% if user.encarregado %}
+<p class="lide">{{ n_abertas }} solicitaç{{ n_abertas|pluralize:"ão,ões" }} em aberto{% if n_vencidas %}, <strong class="alerta">{{ n_vencidas }} fora do prazo</strong>{% endif %}.</p>
+<h2>Solicitações por prazo</h2>{% include "lgpd/_tabela_solicitacoes.html" with itens=solicitacoes %}
+<h2>Inventário aguardando conferência</h2><ul class="lista">{% for o in operacoes %}<li><a href="{% url 'operacao' o.pk %}">{{ o.nome }}</a> {{ o.unidade.sigla }}</li>{% empty %}<li>Nada pendente.</li>{% endfor %}</ul>
+<h2>Incidentes em aberto</h2><ul class="lista">{% for i in incidentes %}<li><a href="{% url 'incidente' i.pk %}">{{ i.titulo }}</a></li>{% empty %}<li>Nenhum.</li>{% endfor %}</ul>
+<h2>Documentos para assinar</h2><ul class="lista">{% for d in rascunhos %}<li><a href="{% url 'documento' d.codigo %}">{{ d.titulo }}</a></li>{% empty %}<li>Nenhum.</li>{% endfor %}</ul>
+{% elif user.auditor %}<p>Consulte a <a href="{% url 'trilha' %}">trilha de auditoria</a> e o <a href="{% url 'inventario' %}">inventário</a>.</p>
+{% elif user.admin_tecnico %}<p>Gerencie <a href="{% url 'usuarios' %}">usuários e unidades</a> e <a href="{% url 'tokens' %}">integrações</a>. Este papel não acessa dados de titulares.</p>
+{% else %}
+{% if not user.unidade %}<p class="msg warning">Sua conta ainda não tem unidade. Peça ao administrador técnico que a informe.</p>{% endif %}
+<h2>Diligências da sua unidade</h2><ul class="lista">{% for d in diligencias %}<li><a href="{% url 'diligencia' d.pk %}">Solicitação {{ d.solicitacao.protocolo }}</a>, responder até {{ d.prazo|date:"d/m/Y" }}</li>{% empty %}<li>Nenhuma diligência pendente.</li>{% endfor %}</ul>
+<h2>Operações a concluir</h2><ul class="lista">{% for o in operacoes %}<li><a href="{% url 'operacao' o.pk %}">{{ o.nome }}</a> <span class="selo">{{ o.get_status_display }}</span></li>{% empty %}<li>Nenhuma.</li>{% endfor %}</ul>
+{% if user.unidade %}<p><a class="botao" href="{% url 'nova_operacao' %}">Registrar operação</a></p>{% endif %}{% endif %}{% endblock %}

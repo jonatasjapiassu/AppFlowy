@@ -1,0 +1,6 @@
+<form method="post" action="{% url 'novo_documento' %}" class="linha">{% csrf_token %}
+<input type="hidden" name="alvo" value="{{ alvo }}">
+<label for="modelo">Minuta</label>
+<select name="modelo" id="modelo">{% for m in modelos %}<option value="{{ m.chave }}">{{ m.titulo }}</option>{% endfor %}</select>
+<button>Preencher</button></form>
+<ul class="lista">{% for d in documentos %}<li><a href="{% url 'documento' d.codigo %}">{{ d.titulo }}</a> <span class="selo {{ d.status|lower }}">{{ d.get_status_display }}</span></li>{% empty %}<li>Nenhum documento ainda.</li>{% endfor %}</ul>

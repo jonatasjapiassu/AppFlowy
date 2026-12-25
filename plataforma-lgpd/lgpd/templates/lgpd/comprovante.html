@@ -1,0 +1,9 @@
+{% extends "lgpd/base.html" %}
+{% block titulo %}Pedido registrado{% endblock %}
+{% block conteudo %}
+<h1>Pedido registrado</h1>
+<p class="msg warning" role="alert">Anote o código de acesso agora. Ele não será mostrado de novo nem enviado por e-mail.</p>
+<dl class="comprovante"><dt>Protocolo</dt><dd><code>{{ s.protocolo }}</code></dd><dt>Código de acesso</dt><dd><code>{{ codigo }}</code></dd><dt>Prazo de resposta</dt><dd>{{ s.prazo|date:"d/m/Y" }}</dd></dl>
+<p>O próximo passo é a conferência da sua identidade. Se for preciso algo de você, avisaremos por e-mail que há novidade.</p>
+<p><a class="botao" href="{% url 'acompanhar' %}">Acompanhar pedido</a></p>
+{% endblock %}

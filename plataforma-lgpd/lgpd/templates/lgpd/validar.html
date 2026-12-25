@@ -1,0 +1,11 @@
+{% extends "lgpd/base.html" %}
+{% block titulo %}Validar documento{% endblock %}
+{% block conteudo %}<h1>Validar documento</h1>
+<p>Informe o código impresso no documento. Se enviar o PDF, ele é comparado e descartado em seguida.</p>
+<form method="post" enctype="multipart/form-data" class="ficha estreita">{% csrf_token %}
+<div class="campo"><label for="codigo">Código do documento</label><input id="codigo" name="codigo" value="{{ codigo }}" maxlength="16" required></div>
+<div class="campo"><label for="arquivo">Arquivo PDF (opcional)</label><input id="arquivo" name="arquivo" type="file" accept="application/pdf"></div><button>Validar</button></form>
+{% if doc %}<section aria-live="polite"><h2>Resultado</h2>
+{% if doc.status == 'SEM_EFEITO' %}<p class="msg error">Este documento foi tornado sem efeito.</p>{% elif resultado.integro %}<p class="msg success">Documento autêntico e íntegro.</p>{% else %}<p class="msg error">O registro deste documento foi alterado ou eliminado. Procure o encarregado.</p>{% endif %}
+{% if resultado.arquivo is True %}<p class="msg success">O PDF enviado é idêntico ao registrado.</p>{% elif resultado.arquivo is False %}<p class="msg error">O PDF enviado é diferente do registrado.</p>{% endif %}
+<dl class="dados"><dt>Tipo</dt><dd>{{ doc.titulo }}</dd><dt>Assinado por</dt><dd>{{ doc.assinado_por }}</dd><dt>Em</dt><dd>{{ doc.assinado_em|date:"d/m/Y H:i" }}</dd>{% if doc.suap_numero %}<dt>No SUAP</dt><dd>{{ doc.suap_numero }}, verificador {{ doc.suap_verificador }}</dd>{% endif %}</dl></section>{% endif %}{% endblock %}

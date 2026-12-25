@@ -1,0 +1,3 @@
+{% extends "lgpd/base.html" %}
+{% block titulo %}Trocar senha{% endblock %}
+{% block conteudo %}<h1>Trocar senha</h1><form method="post" class="ficha estreita">{% csrf_token %}{% include "lgpd/_campos.html" %}<button>Trocar</button></form>{% endblock %}

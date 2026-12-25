@@ -1,0 +1,9 @@
+{% extends "lgpd/base.html" %}
+{% block titulo %}Pedido {{ s.protocolo }}{% endblock %}
+{% block conteudo %}<h1>Pedido {{ s.protocolo }}</h1>
+<dl class="dados"><dt>Pedido</dt><dd>{{ s.get_direito_display }}</dd><dt>Situação</dt><dd>{{ s.get_status_display }}</dd>
+{% if s.resultado %}<dt>Resultado</dt><dd>{{ s.get_resultado_display }}</dd>{% endif %}
+<dt>Registrado em</dt><dd>{{ s.criada_em|date:"d/m/Y H:i" }}</dd><dt>Prazo de resposta</dt><dd>{{ s.prazo|date:"d/m/Y" }}{% if s.prorrogada %} (prorrogado){% endif %}</dd></dl>
+<h2>Documentos</h2><ul class="lista">{% for d in documentos %}<li><a href="{% url 'pdf_titular' d.codigo %}">{{ d.titulo }}</a> (PDF, {{ d.assinado_em|date:"d/m/Y" }})</li>{% empty %}<li>Ainda não há documento.</li>{% endfor %}</ul>
+<h2>Andamento</h2><ul class="tempo">{% for a in andamentos %}<li><time>{{ a.quando|date:"d/m/Y H:i" }}</time> {{ a.texto|linebreaksbr }}</li>{% endfor %}</ul>
+<form method="post">{% csrf_token %}<button name="sair" value="1" class="claro">Fechar consulta</button></form>{% endblock %}

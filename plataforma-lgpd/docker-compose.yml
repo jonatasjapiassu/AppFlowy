@@ -1,0 +1,24 @@
+services:
+  banco:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: lgpd
+      POSTGRES_USER: lgpd
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?defina no .env}
+    volumes: [dados:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U lgpd"]
+      interval: 5s
+      retries: 10
+  web:
+    build: .
+    env_file: .env
+    environment:
+      DB_HOST: banco
+    depends_on:
+      banco:
+        condition: service_healthy
+    # Só responde na própria máquina: o acesso externo passa pelo proxy reverso com HTTPS.
+    ports: ["127.0.0.1:8000:8000"]
+volumes:
+  dados:

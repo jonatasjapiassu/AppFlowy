@@ -1,0 +1,11 @@
+{% extends "lgpd/base.html" %}
+{% block titulo %}{{ o.nome }}{% endblock %}
+{% block conteudo %}<h1>{{ o.nome }}</h1><p><span class="selo {{ o.status|lower }}">{{ o.get_status_display }}</span>{% if o.ultima_versao %} Versão publicada: {{ o.ultima_versao.numero }}, de {{ o.ultima_versao.homologada_em|date:"d/m/Y" }}.{% endif %}</p>
+{% if o.devolucao %}<p class="msg warning"><strong>Ajuste pedido pelo encarregado:</strong> {{ o.devolucao }}</p>{% endif %}
+{% if o.status != 'HOMOLOGADA' %}{% include "lgpd/_travas.html" with titulo="O que impede a validação" %}{% endif %}
+{% if not user.auditor %}<div class="acoes">{% if o.status != 'EM_ANALISE' or user.encarregado %}<a class="botao claro" href="{% url 'editar_operacao' o.pk %}">Editar</a>{% endif %}
+{% if o.status == 'RASCUNHO' and not user.encarregado %}<form method="post" action="{% url 'tramitar_operacao' o.pk %}">{% csrf_token %}<button name="acao" value="enviar">Enviar ao encarregado</button></form>{% endif %}
+{% if user.encarregado and o.status != 'HOMOLOGADA' %}<form method="post" action="{% url 'tramitar_operacao' o.pk %}">{% csrf_token %}<button name="acao" value="homologar">Validar e publicar</button></form>{% endif %}</div>
+{% if user.encarregado and o.status == 'EM_ANALISE' %}<form method="post" action="{% url 'tramitar_operacao' o.pk %}" class="linha">{% csrf_token %}<label for="motivo">O que ajustar</label><input id="motivo" name="motivo" required><button name="acao" value="devolver" class="claro">Devolver à unidade</button></form>{% endif %}{% endif %}
+<dl class="dados">{% for r,v in campos %}<dt>{{ r }}</dt><dd>{{ v|default:"—"|linebreaksbr }}</dd>{% endfor %}</dl>
+{% if user.encarregado %}<h2>Documentos</h2>{% include "lgpd/_emitir.html" with alvo=o.pk documentos=o.documentos.all %}{% endif %}{% endblock %}

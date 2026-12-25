@@ -1,0 +1,12 @@
+{% extends "lgpd/base.html" %}
+{% block titulo %}Transparência{% endblock %}
+{% block conteudo %}<h1>Quais dados tratamos e por quê</h1>
+<p>Informações sobre previsão legal, finalidade, procedimentos e práticas, conforme o art. 23, I, da LGPD.</p>
+{% for v in versoes %}{% with r=v.retrato %}<details><summary>{{ r.nome }} <small>{{ r.unidade }}</small></summary>
+<dl class="dados"><dt>Finalidade</dt><dd>{{ r.finalidade|linebreaksbr }}</dd><dt>Previsão legal</dt><dd>{{ r.previsao_legal|linebreaksbr }}</dd>
+<dt>Procedimentos e práticas</dt><dd>{{ r.procedimentos|linebreaksbr }}</dd><dt>De quem são os dados</dt><dd>{{ r.categorias_titulares|join:", " }}</dd>
+<dt>Dados tratados</dt><dd>{{ r.dados_comuns|linebreaksbr }}{% if r.dados_sensiveis %}<br>Sensíveis: {{ r.dados_sensiveis|join:", " }}{% endif %}</dd>
+<dt>Hipótese legal</dt><dd>LGPD, art. 7º, {{ r.base_art7 }}{% if r.base_art11 %}, e art. 11, {{ r.base_art11 }}{% endif %}</dd>
+<dt>Compartilhamento</dt><dd>{{ r.compartilhado_com|default:"Não há."|linebreaksbr }}</dd><dt>Prazo de guarda</dt><dd>{{ r.prazo_retencao|linebreaksbr }}</dd>
+<dt>Atualizado em</dt><dd>{{ v.homologada_em|date:"d/m/Y" }}, versão {{ v.numero }}</dd></dl></details>{% endwith %}
+{% empty %}<p>Nenhuma operação publicada ainda.</p>{% endfor %}{% endblock %}

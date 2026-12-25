@@ -1,0 +1,8 @@
+{% extends "lgpd/base.html" %}
+{% block titulo %}Acesso interno{% endblock %}
+{% block conteudo %}<h1>Acesso interno</h1>
+{% if suap_ativo %}<form method="post" action="{% url 'suap_entrar' %}">{% csrf_token %}<button>Entrar com o SUAP</button></form>{% endif %}
+{% if login_local %}<form method="post" class="ficha estreita">{% csrf_token %}
+<div class="campo"><label for="usuario">Matrícula</label><input id="usuario" name="usuario" autocomplete="username" required></div>
+<div class="campo"><label for="senha">Senha</label><input id="senha" name="senha" type="password" autocomplete="current-password" required></div><button>Entrar</button></form>{% endif %}
+{% if not suap_ativo and not login_local %}<p>O acesso ainda não foi configurado. Procure a TI.</p>{% endif %}{% endblock %}

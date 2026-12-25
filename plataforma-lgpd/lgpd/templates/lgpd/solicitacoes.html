@@ -1,0 +1,5 @@
+{% extends "lgpd/base.html" %}
+{% block titulo %}Solicitações{% endblock %}
+{% block conteudo %}<h1>Solicitações de titulares</h1>
+<form class="linha"><label for="q">Protocolo</label><input id="q" name="protocolo" value="{{ request.GET.protocolo }}"><label for="sit">Mostrar</label><select id="sit" name="situacao"><option value="">Em aberto</option><option value="todas" {% if request.GET.situacao == 'todas' %}selected{% endif %}>Todas</option></select><button>Filtrar</button></form>
+{% include "lgpd/_tabela_solicitacoes.html" with itens=pagina %}{% include "lgpd/_paginas.html" %}{% endblock %}

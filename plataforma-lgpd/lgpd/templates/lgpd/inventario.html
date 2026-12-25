@@ -1,0 +1,6 @@
+{% extends "lgpd/base.html" %}
+{% block titulo %}Inventário{% endblock %}
+{% block conteudo %}<h1>Inventário de operações de tratamento</h1>
+<form class="linha"><label for="q">Buscar</label><input id="q" name="q" value="{{ request.GET.q }}"><button>Buscar</button></form>
+{% if not user.auditor %}<p><a class="botao" href="{% url 'nova_operacao' %}">Registrar operação</a></p>{% endif %}
+<table><thead><tr><th>Operação</th><th>Unidade</th><th>Situação</th><th>Atualizada em</th></tr></thead><tbody>{% for o in pagina %}<tr><td><a href="{% url 'operacao' o.pk %}">{{ o.nome }}</a></td><td>{{ o.unidade.sigla }}</td><td>{{ o.get_status_display }}</td><td>{{ o.atualizado_em|date:"d/m/Y" }}</td></tr>{% empty %}<tr><td colspan="4">Nenhuma operação registrada.</td></tr>{% endfor %}</tbody></table>{% include "lgpd/_paginas.html" %}{% endblock %}

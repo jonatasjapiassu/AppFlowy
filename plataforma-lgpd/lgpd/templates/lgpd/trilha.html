@@ -1,0 +1,6 @@
+{% extends "lgpd/base.html" %}
+{% block titulo %}Auditoria{% endblock %}
+{% block conteudo %}<h1>Trilha de auditoria</h1>{% if resultado %}<p class="msg {% if resultado.integra %}success{% else %}error{% endif %}" role="status">{{ resultado.mensagem }} Registros conferidos: {{ resultado.total }}.</p>{% endif %}
+<form class="linha"><label for="q">Protocolo, código, pessoa ou ação</label><input id="q" name="q" value="{{ request.GET.q }}"><button>Buscar</button></form>
+<p class="acoes"><a class="botao claro" href="?verificar=1">Conferir integridade</a> <a class="botao claro" href="{% url 'exportar_trilha' %}?q={{ request.GET.q|urlencode }}">Exportar CSV</a></p>
+<table><thead><tr><th>Quando</th><th>Quem</th><th>Ação</th><th>Objeto</th><th>Detalhe</th></tr></thead><tbody>{% for t in pagina %}<tr><td>{{ t.quando|date:"d/m/Y H:i:s" }}</td><td>{{ t.ator }}<br><small>{{ t.ip }}</small></td><td>{{ t.acao }}</td><td>{{ t.objeto }}</td><td>{{ t.detalhe }}</td></tr>{% endfor %}</tbody></table>{% include "lgpd/_paginas.html" %}{% endblock %}
