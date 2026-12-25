@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Anonimizador</title><link rel="stylesheet" href="estilo.css"><script src="app.js" defer></script></head>
+<body>
+<header><strong>Anonimizador</strong><span>Tudo acontece neste computador</span>
+<nav><button data-aba="tratar" aria-current="true">Tratar documento</button><button data-aba="voltar">Devolver os dados à resposta</button><button id="limpar" class="claro">Esquecer tudo</button></nav></header>
+<p id="recado" role="alert" hidden></p>
+<main id="tratar">
+<aside>
+<section><h2>1. Documento</h2><input type="file" id="arquivo" aria-label="Documento">
+<p class="nota">Word, PDF, ODT, Excel, PowerPoint, HTML, RTF ou texto. <span id="ocr"></span></p>
+<label class="marcar"><input type="checkbox" id="continuar"> É do mesmo processo do documento anterior (mantém os marcadores)</label>
+<details><summary>Continuar um processo já tratado</summary><p class="nota">Abra o cofre antes do documento, para a mesma pessoa manter o mesmo marcador.</p>
+<label>Cofre <input type="file" id="cofre-continuar" accept=".cofre"></label><label>Senha <input type="password" id="senha-continuar" autocomplete="off"></label><button id="abrir-continuar" class="claro">Abrir cofre</button></details></section>
+<section><h2>2. Perfis</h2><p class="nota">Combine quantos precisar.</p><p id="sugestao" hidden></p><div id="perfis"></div>
+<details id="regras" hidden><summary>O que está valendo</summary><table><tbody></tbody></table></details></section>
+</aside>
+<section class="leitura"><h2>3. Revisão</h2><div id="avisos"></div>
+<p class="legenda" hidden><mark class="proteger">protegido</mark> <mark class="decidir">decida</mark> <mark class="manter">mantido</mark> Para proteger algo que passou, selecione o trecho.</p>
+<div id="selecao" hidden><span></span><select aria-label="Tipo do dado"></select><button>Proteger</button></div>
+<div id="texto" tabindex="0"><p class="vazio">Abra um documento para começar.</p></div></section>
+<section class="itens"><h2>Itens encontrados</h2><p id="resumo"></p><button id="proteger-alertas" class="claro" hidden>Proteger todos os que faltam decidir</button><div id="lista"></div></section>
+<section class="final" hidden><h2>4. Texto limpo</h2><p id="risco"></p>
+<label class="marcar"><input type="checkbox" id="revisei"> Revisei o texto inteiro, não só os itens marcados</label>
+<button id="gerar" disabled>Gerar texto limpo</button>
+<div id="resultado" hidden><textarea id="limpo" readonly rows="12" aria-label="Texto limpo"></textarea>
+<div class="acoes"><button id="copiar">Copiar para a IA</button><button class="claro" data-formato="docx">Word</button><button class="claro" data-formato="pdf">PDF</button><button class="claro" data-formato="txt">Texto</button><button class="claro" id="relatorio">Relatório</button></div>
+<h3>Guardar a correspondência</h3><p class="nota">O cofre permite trazer os nomes de volta depois. Sem a senha, ninguém o abre, nem você.</p>
+<div class="acoes"><label>Senha (12 ou mais caracteres) <input type="password" id="senha-cofre" autocomplete="new-password"></label><button id="guardar" class="claro">Salvar cofre</button></div></div></section>
+</main>
+<main id="voltar" hidden><section><h2>Devolver os dados à resposta</h2><p>Cole a resposta da IA. Os marcadores viram os dados reais aqui, neste computador.</p>
+<details><summary>Abrir um cofre salvo</summary><label>Cofre <input type="file" id="cofre-voltar" accept=".cofre"></label><label>Senha <input type="password" id="senha-voltar" autocomplete="off"></label><button id="abrir-voltar" class="claro">Abrir cofre</button></details>
+<textarea id="resposta" rows="12" aria-label="Resposta da IA"></textarea><button id="restaurar">Devolver os dados</button>
+<p id="estranhos" class="aviso" hidden></p><textarea id="restaurado" rows="12" readonly hidden aria-label="Texto com os dados"></textarea></section></main>
+</body></html>

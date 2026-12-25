@@ -1,0 +1,12 @@
+spacy>=3.8,<3.9
+cryptography>=44
+python-docx>=1.1
+openpyxl>=3.1
+xlrd>=2.0
+pypdfium2>=4.30
+reportlab>=4.2
+striprtf>=0.0.26
+defusedxml>=0.7
+lxml>=5
+# Modelo de português da spaCy, CC BY-SA 4.0. Roda no próprio computador.
+pt_core_news_md @ https://github.com/explosion/spacy-models/releases/download/pt_core_news_md-3.8.0/pt_core_news_md-3.8.0-py3-none-any.whl
